@@ -171,7 +171,9 @@ The planner uses traffic-aware routing (billed as Compute Routes Pro, 5,000 free
 calls per month) and caches each drive per weekday and half hour for a week, so
 recurring trips reuse their result. A trip with stops takes at most two calls:
 the drive out with its stops as waypoints (at most 3, well under the 10 billed at
-the normal rate), and the drive back. Expect a few hundred calls per month.
+the normal rate), and the drive back. When Google finds no drive (an airport
+abroad, say), that answer is kept for the same week, so the drive isn't asked
+for again each time the plan is built. Expect a few hundred calls per month.
 Without a key it falls back to labelled stub distances.
 
 ### Daily advice: OpenRouter and KNMI (optional)

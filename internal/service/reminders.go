@@ -57,11 +57,12 @@ var (
 var reminderKinds = map[string]bool{model.NotifyEarly: true, model.NotifyUrgent: true, model.NotifyLate: true}
 
 // CheckNotifications sends the phone notifications that are due: plug-in
-// reminders (for trips, the sun, charge extra, back home, and the evening), charging problems,
-// questions about calendar events, and ready messages, and ends those no
-// longer needed (AUTOMATION.md). It runs
-// after each EVCC check and only acts on a fresh EVCC state. A missed
-// target is recorded in the activity log even with notifications off.
+// reminders (for trips, the sun, charge extra, back home, and the evening),
+// charging problems, questions about calendar events and about trips
+// without a route, and ready messages, and ends those no longer needed
+// (AUTOMATION.md). It runs after each EVCC check and only acts on a fresh
+// EVCC state. A missed target is recorded in the activity log even with
+// notifications off.
 func (s *Service) CheckNotifications(ctx context.Context) error {
 	ctx = audit.WithSource(ctx, model.SourceAutomation)
 	s.notifyMu.Lock()
@@ -114,6 +115,7 @@ func (s *Service) CheckNotifications(ctx context.Context) error {
 	r.snoozed()
 	r.retry()
 	r.questions()
+	r.noRoute()
 	return r.err()
 }
 
@@ -410,10 +412,13 @@ func (r *reminders) arrivedRecently() bool {
 // once answered, and problems once solved.
 func (r *reminders) cleanUp() {
 	next, key := r.next()
-	review := map[string]bool{}
+	review, noRoute := map[string]bool{}, map[string]bool{}
 	for _, t := range r.view.Trips {
 		if t.NeedsReview && t.Enabled && t.State == "upcoming" {
 			review[t.Key] = true
+		}
+		if t.noRoute && t.State == "upcoming" {
+			noRoute[t.Key] = true
 		}
 	}
 	target := r.view.Control.Target
@@ -424,6 +429,8 @@ func (r *reminders) cleanUp() {
 				(n.Kind != model.NotifyEarly && next.Status == "ready") || !r.now.Before(next.DepartAt)
 		case n.Kind == model.NotifyQuestion:
 			return !review[n.Subject]
+		case n.Kind == model.NotifyNoRoute:
+			return !noRoute[n.Subject]
 		case n.Kind == model.NotifyStopped:
 			return !r.lp.Connected || r.lp.Charging || !r.lp.PlanActive
 		case n.Kind == model.NotifyMode:
@@ -1012,6 +1019,26 @@ func (r *reminders) questions() {
 			Key: "question:" + t.Key, Kind: model.NotifyQuestion, Subject: t.Key, Title: "Is this a car trip?",
 			Message: fmt.Sprintf("%q on %s at %s, %s.", t.Title, r.s.dayText(t.ArriveAt), t.ArriveLocal, t.Destination),
 			Verbs:   []string{model.VerbCount, model.VerbNoTrip, model.VerbView},
+		})
+	}
+}
+
+// noRoute asks about each upcoming trip that is on but that the route
+// provider finds no drive for (say, an event at an airport abroad): it is
+// left out of the plan until it gets a distance or another address. Once
+// per trip.
+func (r *reminders) noRoute() {
+	if !r.settings.Questions || !r.allowed(false) {
+		return
+	}
+	for _, t := range r.view.Trips {
+		if !t.noRoute || t.State != "upcoming" {
+			continue
+		}
+		r.send(model.Notification{
+			Key: "no_route:" + t.Key, Kind: model.NotifyNoRoute, Subject: t.Key, Title: "No route found",
+			Message: fmt.Sprintf("%q on %s at %s, %s: %s", t.Title, r.s.dayText(t.ArriveAt), t.ArriveLocal, t.Destination, noRouteText),
+			Verbs:   []string{model.VerbNoTrip, model.VerbView},
 		})
 	}
 }

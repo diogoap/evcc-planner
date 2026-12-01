@@ -246,6 +246,9 @@ type Resolver struct {
 	okAt       time.Time
 	failedAt   time.Time
 	lastFailed error
+	// noRoute is when the provider last found no route for a drive, by
+	// the drive's points (see lookup).
+	noRoute map[string]time.Time
 }
 
 // Health reports the provider's last successful lookup, and the last
@@ -259,7 +262,8 @@ func (r *Resolver) Health() (okAt, failedAt time.Time, err error) {
 func (r *Resolver) noteLookup(err error, at time.Time) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if err != nil {
+	// No route is an answer: the provider works.
+	if err != nil && !errors.Is(err, ErrNoRoute) {
 		r.failedAt, r.lastFailed = at, err
 		return
 	}
@@ -288,8 +292,8 @@ func (r *Resolver) Leg(ctx context.Context, origin, destination string, departAt
 // Route resolves a drive through points (at least two) leaving at
 // departAt, with one Leg per pair of points. Legs are cached one by one
 // under the departure's slot; when any is missing, one provider request
-// covers the whole drive, with the points between as stops. When that
-// request fails, older cached legs are used, marked stale.
+// covers the whole drive, with the points between as stops (see lookup).
+// When that request fails, older cached legs are used, marked stale.
 func (r *Resolver) Route(ctx context.Context, points []string, departAt time.Time) ([]Leg, error) {
 	if len(points) < 2 || len(points) > MaxPoints {
 		return nil, fmt.Errorf("a route needs 2 to %d points", MaxPoints)
@@ -322,33 +326,15 @@ func (r *Resolver) Route(ctx context.Context, points []string, departAt time.Tim
 	}
 
 	// The request skips a point that repeats the one before (no leg).
-	req := []string{points[0]}
+	req, reqNorm := []string{points[0]}, []string{norm[0]}
 	var reqLeg []int // the leg each requested leg fills
 	for i := 1; i < len(points); i++ {
 		if norm[i] != norm[i-1] {
-			req = append(req, points[i])
+			req, reqNorm = append(req, points[i]), append(reqNorm, norm[i])
 			reqLeg = append(reqLeg, i-1)
 		}
 	}
-	timeout := r.Timeout
-	if timeout == 0 {
-		timeout = 10 * time.Second
-	}
-	cctx, cancel := context.WithTimeout(ctx, timeout)
-	defer cancel()
-	detail := map[string]any{
-		"from": req[0], "to": req[len(req)-1], "slot": slot,
-		"departAt": departAt.In(r.Location).Format("2006-01-02 15:04"),
-	}
-	if len(req) > 2 {
-		detail["via"] = req[1 : len(req)-1]
-	}
-	cctx = audit.WithCall(cctx, audit.Call{Summary: "Route " + strings.Join(req, " → "), Detail: detail})
-	routes, err := r.Router.Compute(cctx, req, &departAt)
-	if err == nil && len(routes) != len(req)-1 {
-		err = fmt.Errorf("%s returned %d legs for %d points", provider, len(routes), len(req))
-	}
-	r.noteLookup(err, now)
+	routes, err := r.lookup(ctx, req, reqNorm, departAt, slot, now)
 	if err != nil {
 		for _, i := range missing {
 			c, cerr := r.Cache.AnyRoute(norm[i], norm[i+1], provider)
@@ -370,6 +356,55 @@ func (r *Resolver) Route(ctx context.Context, points []string, departAt time.Tim
 		legs[i] = legFrom(&cached, false, false)
 	}
 	return legs, nil
+}
+
+// lookup asks the provider for the drive through req (norm: its points
+// normalized). When the provider found no route for the same points
+// within the cache TTL, it answers ErrNoRoute without asking again: that
+// answer doesn't change with the departure time, and each plan built
+// (several every minute) would otherwise pay for a call. Kept in memory
+// only, so a restart or new connection settings ask once more.
+func (r *Resolver) lookup(ctx context.Context, req, norm []string, departAt time.Time, slot string, now time.Time) ([]Route, error) {
+	key := strings.Join(norm, "\n")
+	r.mu.Lock()
+	at, known := r.noRoute[key]
+	r.mu.Unlock()
+	if known && now.Sub(at) < r.TTL {
+		return nil, ErrNoRoute
+	}
+	timeout := r.Timeout
+	if timeout == 0 {
+		timeout = 10 * time.Second
+	}
+	cctx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+	detail := map[string]any{
+		"from": req[0], "to": req[len(req)-1], "slot": slot,
+		"departAt": departAt.In(r.Location).Format("2006-01-02 15:04"),
+	}
+	if len(req) > 2 {
+		detail["via"] = req[1 : len(req)-1]
+	}
+	cctx = audit.WithCall(cctx, audit.Call{Summary: "Route " + strings.Join(req, " → "), Detail: detail})
+	routes, err := r.Router.Compute(cctx, req, &departAt)
+	if err == nil && len(routes) != len(req)-1 {
+		err = fmt.Errorf("%s returned %d legs for %d points", r.Router.Name(), len(routes), len(req))
+	}
+	r.noteLookup(err, now)
+	if errors.Is(err, ErrNoRoute) {
+		r.mu.Lock()
+		if r.noRoute == nil {
+			r.noRoute = map[string]time.Time{}
+		}
+		for k, t := range r.noRoute {
+			if now.Sub(t) >= r.TTL {
+				delete(r.noRoute, k)
+			}
+		}
+		r.noRoute[key] = now
+		r.mu.Unlock()
+	}
+	return routes, err
 }
 
 // Check looks one route up with the provider now, without the cache, to

@@ -92,7 +92,7 @@ const fieldLabels: Record<string, string> = {
   urgentInQuiet: 'Urgent reminders in quiet hours',
   snoozeMin: 'Snooze (min)',
   problems: 'Charging problems',
-  questions: 'Questions about calendar events',
+  questions: 'Questions about trips',
   ready: 'Ready messages',
   solar: 'Solar reminders',
   extra: 'Charge extra reminders',

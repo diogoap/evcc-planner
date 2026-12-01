@@ -29,6 +29,10 @@ const planAtOnce = "When a plan is sent for a trip and an extra plan is created 
 // the same time, are sent.
 const extraAtOnce = "When charge extra's plug-in reminder is due at the same time, it comes in this message."
 
+// noRouteText ends the message about a trip without a route.
+const noRouteText = "Google Routes finds no drive there, so the trip is left out of the plan. " +
+	"Set a distance or another address in the planner."
+
 // NotificationCopies lists every notification the planner sends.
 func NotificationCopies() []NotificationCopy {
 	charge := []string{model.VerbSnooze, model.VerbSkip, model.VerbView}
@@ -68,6 +72,10 @@ func NotificationCopies() []NotificationCopy {
 		{Setting: "questions", Kind: model.NotifyQuestion, Title: "Is this a car trip?",
 			Buttons:  []string{model.VerbCount, model.VerbNoTrip, model.VerbView},
 			Messages: []string{`"{event}" on {day} at {time}, {destination}.`}},
+		{Setting: "questions", Kind: model.NotifyNoRoute, Title: "No route found",
+			Buttons:  []string{model.VerbNoTrip, model.VerbView},
+			Messages: []string{`"{trip}" on {day} at {time}, {destination}: ` + noRouteText},
+			Note:     "Once per trip; cleared once the trip has a distance, is turned off, or has started."},
 		{Setting: "ready", Kind: model.NotifyReady, Title: "Ready for {trip}", Buttons: view, ai: true,
 			Messages: []string{"Charged to {SoC}% for {trip} at {time}."}},
 		{Setting: "solar", Kind: model.NotifySolar, Title: "Plug in for the sun", ai: true,

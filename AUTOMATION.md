@@ -528,7 +528,7 @@ flowchart TD
 - **Notifications** are the same as in Automatic, with the AI's advice in
   them; in AI mode the title of every message about charging ends with
   "(🤖 AI mode)" (all but test messages and questions about calendar
-  events): "[EVCC Planner] 🔌 Extra plan created (🤖 AI mode)".
+  events and trips without a route): "[EVCC Planner] 🔌 Extra plan created (🤖 AI mode)".
 - **Activity log:** every run (`ai.run`, with its trigger, model, and tokens;
   failed runs as failures) and a plug-in without a run (`ai.skip`). Each run
   keeps the prompt as sent and the model's answer (Settings → Advice → AI mode, **What was
@@ -566,7 +566,7 @@ sequenceDiagram
   "[EVCC Planner]" and an emoji for its kind, so it stands out on the phone:
   "[EVCC Planner] ⏰ Plug in by 06:36" (🔔 test, 🔌 early reminder and extra
   plan created, ⏰ urgent, 🚨 too late, ⚠️ problems, ❌ missed target, ❓
-  question, ✅ ready, ☀️ sun, 🔋 charge extra, 🏠 back home, 🌙 evening, 💶 new prices,
+  question, 🗺️ no route, ✅ ready, ☀️ sun, 🔋 charge extra, 🏠 back home, 🌙 evening, 💶 new prices,
   ⏭️ trip skipped, ❄️ heat the car?, 🔥 car heating on). A newer message with the same tag
   replaces the old one on the phone; when a message is no longer relevant, the
   planner clears it.
@@ -701,6 +701,7 @@ gantt
 | **Not in Smart mode** | Plugged in below the next departure's minimum target, with EVCC's mode Off or Fast for 10 minutes (the mode may be switched back to Smart soon after the car arrives). The Overview warns right away. Never while unplugged. | Off: "The plan won't run; Utrecht needs 52% by 17:00. Set EVCC to Smart." Fast: "It charges at full power now, not in the plan's cheapest slots or from solar." |
 | **Missed target** | Unplugged within 30 minutes of the departure with less than its minimum target. Also an activity entry, even with notifications off. | "Left for Utrecht with 48% (target 52%)." |
 | **Question** | A calendar event marked Needs review, within the seven days. Buttons: **Count it** (confirm) and **Not a trip** (turn off). | "Is 'Dinner' (Thu 19:00) a car trip?" |
+| **No route found** | A trip that is on, within the seven days, that Google Routes finds no drive for (an airport abroad, say) and that has no distance set by hand: it is left out of the plan. Under the **Questions about trips** setting, outside quiet hours. Cleared once the trip has a distance, is turned off, or has started. Buttons: **Not a trip** (turn off), **View plan**. | "'Flight' on Thu 12 Nov at 10:00, Airport: Google Routes finds no drive there, so the trip is left out of the plan. Set a distance or another address in the planner." |
 | **Ready** (off by default) | Plugged in and the target reached before the departure. | "Ready for Utrecht: 64%." |
 | **Plug in for the sun** | Today's advice is to [charge extra from solar](#charge-extra-daily-advice), the car is home (no trip in progress; at home by the car location sensor, if set) and unplugged, from 30 minutes before the solar surplus starts until 30 minutes before it ends, outside quiet hours. Any confidence: plugging in changes nothing in EVCC by itself. Buttons: **Remind in 30 min** (never after the sun's end), **View plan**. | "Plug in for the sun: Sunshine until about 14:30 charges the car at about €0.16/kWh (€0.05 without the tax on own solar), no more than tomorrow's lowest price. Plug in to use it." |
 | **Plug in for charge extra** | Today's or tomorrow's advice (the first whose cheap hours are still ahead) is to [charge extra](#charge-extra-daily-advice) with a plan (offered, or created by hand or automatically), the car is home and unplugged, from 30 minutes before its cheap hours start until 30 minutes before they end, outside quiet hours. When that start falls in quiet hours, such as a cheap night, it comes from 15 minutes before quiet hours instead. Once a day; cleared when the car is plugged in or the cheap hours are over. Without the plan yet it also asks to create it, or says that automatic plans create it when the day starts. When the trip's early or urgent reminder is due at the same time, it comes in that message instead (see [Plug-in reminders](#plug-in-reminders)). Not while a trip that leaves before the cheap hours is still ahead or under way (by the car location sensor, if set, it is over once the car is home): the car leaves again first, so it comes once the car is back from the last of them, if that is before quiet hours (later, the back-home reminder still asks). Buttons: **Remind in 30 min**, **View plan**. | "Plug in for charge extra: Charge extra to 71%: 18:30–00:00 averages €0.28, 30% or more below this week's lowest prices (€0.40). Plug in so the plan can charge." |
@@ -710,8 +711,8 @@ gantt
 
 Each is sent once per trip (unplugged early: once per unplug; not in Smart
 mode: once per mode; plug in for the sun: once per day). Charging stopped, not
-in Smart mode, and plug in for the sun are cleared from the phone once solved
-(for the sun: plugged in, or the sun is gone). Settings turn problems,
+in Smart mode, plug in for the sun, and no route found are cleared from the
+phone once solved (for the sun: plugged in, or the sun is gone). Settings turn problems,
 questions, ready messages, and solar reminders on or off separately.
 
 ## Car heating
@@ -898,7 +899,7 @@ Settings → **Notifications**:
 | Urgent reminders in quiet hours | Send |
 | Snooze | 30 min |
 | Charging problems | On |
-| Questions about calendar events | On |
+| Questions about trips | On (calendar events marked Needs review, and trips without a route) |
 | Ready messages | Off |
 | Solar reminders | On |
 | Charge extra reminders | On (plug in for charge extra) |

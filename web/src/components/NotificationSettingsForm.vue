@@ -51,8 +51,8 @@ const toggles: {
   },
   {
     key: 'questions',
-    label: 'Questions about calendar events',
-    hint: 'Asks about events marked Needs review: Count it or Not a trip.',
+    label: 'Questions about trips',
+    hint: 'Asks about calendar events marked Needs review (Count it or Not a trip), and about trips Google Routes finds no drive for.',
   },
   {
     key: 'ready',

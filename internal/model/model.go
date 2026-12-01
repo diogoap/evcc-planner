@@ -873,6 +873,7 @@ const (
 	NotifyMode      = "mode" // EVCC not in Smart mode while plugged in
 	NotifyMissed    = "missed"
 	NotifyQuestion  = "question"
+	NotifyNoRoute   = "no_route" // a trip the route provider finds no drive for
 	NotifyReady     = "ready"
 	NotifySolar     = "solar"      // plug in to charge extra from the sun
 	NotifyExtra     = "extra"      // plug in for charge extra's plan

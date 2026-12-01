@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"errors"
 	"math"
 	"sync"
 	"time"
@@ -112,6 +113,10 @@ type TripView struct {
 	State              string      `json:"state"` // upcoming, in_progress, done
 	BlockIndex         *int        `json:"blockIndex,omitempty"`
 	RequiredSoC        *float64    `json:"requiredSoc,omitempty"`
+	// noRoute: on, but the route provider found no drive and there is no
+	// distance set by hand, so it is left out of the plan (the no-route
+	// notification asks about it).
+	noRoute bool
 }
 
 // PointView is one place on a trip's route.
@@ -250,6 +255,7 @@ type tripRoute struct {
 	provider   string
 	stale      bool
 	err        string
+	noRoute    bool // the route provider found no drive
 }
 
 // fallbackSpeedKmh estimates travel time when only a manual distance is known.
@@ -386,6 +392,7 @@ func (s *Service) Plan(ctx context.Context) (*PlanView, error) {
 		}
 		if blocked {
 			tv.DisabledReason = r.err
+			tv.noRoute = t.Enabled && r.noRoute
 		} else {
 			tv.DistanceKm = ptr(round(*r.distanceKm, 2))
 			tv.EnergyKWh = ptr(round(*r.distanceKm*settings.ConsumptionKWhPer100Km/100, 3))
@@ -619,7 +626,7 @@ func resolveTrip(ctx context.Context, rr *routes.Resolver, t trips.Trip, setting
 	}
 	outLegs, err := rr.Route(ctx, addresses(out), t.Start.Add(-guess-buffer))
 	if err != nil {
-		r.err = routeError(err)
+		r.err, r.noRoute = routeError(err), errors.Is(err, routes.ErrNoRoute)
 		estimate()
 		return r
 	}
@@ -629,7 +636,7 @@ func resolveTrip(ctx context.Context, rr *routes.Resolver, t trips.Trip, setting
 		backLegs, err := rr.Route(ctx, addresses(back), t.End)
 		if err != nil {
 			r.legs = nil
-			r.err = routeError(err)
+			r.err, r.noRoute = routeError(err), errors.Is(err, routes.ErrNoRoute)
 			estimate()
 			return r
 		}
@@ -658,7 +665,7 @@ func addresses(points []trips.Point) []string {
 }
 
 func routeError(err error) string {
-	if err == routes.ErrNoRoute {
+	if errors.Is(err, routes.ErrNoRoute) {
 		return "No route found for this address"
 	}
 	return "Route lookup failed: " + err.Error()

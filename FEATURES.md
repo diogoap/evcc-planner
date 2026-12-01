@@ -19,6 +19,7 @@ notifications is in [AUTOMATION.md](AUTOMATION.md).
 ## Planning
 
 - Distance and travel time come from Google Routes (with traffic, cached per drive). A trip takes at most two lookups, the drive out through its stops and the drive back, and the editor shows each drive's distance and time. Energy comes from the car's consumption.
+- When Google Routes finds no drive (say, to an airport abroad), the trip is left out of the plan and shown as off with "No route found". That answer is kept for the route cache's lifetime, so the drive isn't looked up again each time the plan is built. A distance set by hand puts the trip back in the plan.
 - Consumption is set in kWh/100 km or km/kWh (both are shown), or read from a Home Assistant sensor in either unit. The sensor's latest valid value is used; zero, unavailable, or implausible readings keep the previous value.
 - For each departure: the battery level needed (state of charge, SoC), with a reserve for arrival, charging losses, and time to charge.
 - The car is assumed to charge whenever it is home. Trips the car can't make in time, or that need more than a full battery, are flagged.
@@ -83,7 +84,7 @@ notifications is in [AUTOMATION.md](AUTOMATION.md).
 - "Extra plan created" when an extra plan is created automatically, with its own setting (on by default). When a plan is sent for a trip and an extra plan is created at the same time (for example right after plugging in, in AI mode), only the message with the higher target comes.
 - "New prices: plug in" (Automatic and AI mode) when tomorrow's prices change the plan or bring charge extra while the car is unplugged.
 - "Back home: plug in" when the car gets home from the day's last trip (by the car location sensor), unplugged, and still needs charging for the next trip, charge ahead, or charge extra. It comes in quiet hours too, unless its "Also in quiet hours" check is off (on by default).
-- Problems: charging stopped, unplugged early, EVCC not in Smart mode, target missed. Questions about unclear calendar events. An optional "ready" message. "Plug in for the sun".
+- Problems: charging stopped, unplugged early, EVCC not in Smart mode, target missed. Questions about unclear calendar events, and about trips Google Routes finds no drive for ("Not a trip" turns one off). An optional "ready" message. "Plug in for the sun".
 - Charge extra: "Plug in for charge extra" before its cheap hours when the car is home but unplugged (for a cheap night, just before quiet hours). Reminders to plug in for charge extra wait until the car is back from the last trip before its cheap hours. When the trip's plug-in reminder is due at the same time, both come in one message.
 - Quiet hours (23:00–07:00 by default). Each message is sent once and is cleared when you plug in; car heating's messages come in quiet hours too and are cleared after 30 minutes.
 - A message that doesn't reach the phone is tried again after 2, 5, and 15 more minutes while it still matters. Settings shows it as "Trying again", and Connections shows the last failure.

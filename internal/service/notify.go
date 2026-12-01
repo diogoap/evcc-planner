@@ -195,12 +195,14 @@ var notifyEmoji = map[string]string{
 	model.NotifyQuestion: "❓", model.NotifyReady: "✅", model.NotifySolar: "☀️", model.NotifyExtra: "🔋",
 	model.NotifyExtraPlan: "🔌", model.NotifyArrived: "🏠", model.NotifyPrices: "💶", model.NotifyInfo: "⏭️",
 	model.NotifyEvening: "🌙", model.NotifyPlanSent: "📤", model.NotifyHeatAsk: "❄️", model.NotifyHeatOn: "🔥",
+	model.NotifyNoRoute: "🗺️",
 }
 
 // unlabelled kinds are not about how the car charges, so they don't say
 // which trip plan mode is on.
 var unlabelled = map[string]bool{
 	model.NotifyTest: true, model.NotifyQuestion: true, model.NotifyHeatAsk: true, model.NotifyHeatOn: true,
+	model.NotifyNoRoute: true,
 }
 
 // titlePrefix is what comes before a kind's title on the phone.

@@ -1071,6 +1071,7 @@ export type NotificationKind =
   | 'mode'
   | 'missed'
   | 'question'
+  | 'no_route'
   | 'ready'
   | 'solar'
   | 'extra'

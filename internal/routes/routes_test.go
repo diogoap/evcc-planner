@@ -139,10 +139,11 @@ func TestGoogleErrors(t *testing.T) {
 }
 
 type countingRouter struct {
-	calls  int
-	fail   bool
-	name   string
-	points [][]string
+	calls   int
+	fail    bool
+	noRoute bool
+	name    string
+	points  [][]string
 }
 
 func (c *countingRouter) Name() string { return c.name }
@@ -151,6 +152,9 @@ func (c *countingRouter) Compute(ctx context.Context, points []string, at *time.
 	c.points = append(c.points, points)
 	if c.fail {
 		return nil, errors.New("quota exceeded")
+	}
+	if c.noRoute {
+		return nil, ErrNoRoute
 	}
 	out := make([]Route, len(points)-1)
 	for i := range out {
@@ -245,6 +249,53 @@ func TestResolverRoutesThroughStops(t *testing.T) {
 	}
 	if _, err := r.Route(context.Background(), []string{"Home 1", " "}, later); err == nil {
 		t.Error("an empty point must fail")
+	}
+}
+
+func TestResolverRemembersNoRoute(t *testing.T) {
+	st, err := store.Open(filepath.Join(t.TempDir(), "r.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	now := time.Date(2026, 11, 9, 19, 0, 0, 0, ams)
+	router := &countingRouter{name: "google", noRoute: true}
+	ttl := 7 * 24 * time.Hour
+	r := &Resolver{Router: router, Cache: st, Clock: clock.Fixed{T: now}, Location: ams, TTL: ttl, TrafficAware: true}
+	ctx := context.Background()
+	mon := time.Date(2026, 11, 16, 11, 20, 0, 0, ams)
+
+	// The first lookup asks; later ones for the same drive don't, whatever
+	// the departure time or spelling.
+	for _, at := range []time.Time{mon, mon, mon.Add(3 * time.Hour), mon.AddDate(0, 0, 1)} {
+		if _, err := r.Leg(ctx, "Home 1", "Airport  Abroad", at); !errors.Is(err, ErrNoRoute) {
+			t.Fatalf("lookup at %s: %v", at, err)
+		}
+	}
+	if _, err := r.Leg(ctx, "home 1", "airport abroad", mon); !errors.Is(err, ErrNoRoute) || router.calls != 1 {
+		t.Fatalf("no route asked %d times (%v), want once", router.calls, err)
+	}
+	// No route is an answer: the provider works.
+	if okAt, _, err := r.Health(); err != nil || !okAt.Equal(now) {
+		t.Errorf("health = %s %v", okAt, err)
+	}
+	// Another drive still asks, and so does the way back.
+	r.Route(ctx, []string{"Home 1", "Airport abroad", "Hotel"}, mon)
+	r.Leg(ctx, "Airport abroad", "Home 1", mon)
+	if router.calls != 3 {
+		t.Errorf("other drives: calls = %d, want 3", router.calls)
+	}
+	// Once the cache TTL has passed, it asks again, and a route found then
+	// is used.
+	r.Clock = clock.Fixed{T: now.Add(ttl - time.Minute)}
+	r.Leg(ctx, "Home 1", "Airport abroad", mon)
+	if router.calls != 3 {
+		t.Errorf("within the TTL: calls = %d, want 3", router.calls)
+	}
+	router.noRoute = false
+	r.Clock = clock.Fixed{T: now.Add(ttl)}
+	if leg, err := r.Leg(ctx, "Home 1", "Airport abroad", mon); err != nil || leg.DistanceKm != 6 || router.calls != 4 {
+		t.Errorf("after the TTL = %+v %v calls=%d", leg, err, router.calls)
 	}
 }
 
