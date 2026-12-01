@@ -28,16 +28,20 @@ function ruleText(r: ClimateRun): string {
   return r.belowC != null ? `heats below ${temp(r.belowC)}` : ''
 }
 
-/** What a departure's decision was, in a few words. */
-export function outcomeText(r: ClimateRun): string {
+/**
+ * What a departure's decision was, in a few words. withOutside false leaves out the reading it
+ * decided on, for where the reading now is shown next to it.
+ */
+export function outcomeText(r: ClimateRun, withOutside = true): string {
   const w = words[r.mode ?? 'heat']
+  const reading = withOutside ? ` (${outsideText(r)})` : ''
   switch (r.outcome) {
     case 'on':
-      return `${w.noun} on since ${clock(r.onAt ?? r.decidedAt)} (${outsideText(r)})`
+      return `${w.noun} on since ${clock(r.onAt ?? r.decidedAt)}${reading}`
     case 'confirmed':
-      return `${w.noun} on since ${clock(r.onAt ?? r.decidedAt)}, after ${w.pressed} (${outsideText(r)})`
+      return `${w.noun} on since ${clock(r.onAt ?? r.decidedAt)}, after ${w.pressed}${reading}`
     case 'asked':
-      return `Asked to ${w.verb} at ${clock(r.decidedAt)} (${outsideText(r)})`
+      return `Asked to ${w.verb} at ${clock(r.decidedAt)}${reading}`
     case 'no_answer':
       return `${w.noun} not on: no answer within 30 minutes`
     case 'not_needed': {
@@ -91,10 +95,11 @@ function wouldRun(h: ClimateSummary, mode: ClimateMode) {
 }
 
 /**
- * The Overview's Climate row: the temperature inside the car (the climate's current_temperature),
- * after what car climate does about the next departure, when it does something. That is its
- * decision once made (the most telling of heating's and cooling's), or, before it decides, when it
- * will heat or cool, shown only while the outside sensor's reading now is past that mode's threshold.
+ * The Overview's Climate row: the temperature inside the car (the climate's current_temperature)
+ * and the outside sensor's reading now, after what car climate does about the next departure, when
+ * it does something. That is its decision once made (the most telling of heating's and cooling's;
+ * without the reading it decided on while the reading now is shown), or, before it decides, when it
+ * will heat or cool, shown only while the reading now is past that mode's threshold.
  * "Not needed" shows nothing. Null when there is nothing to show.
  */
 export function climateLine(
@@ -103,15 +108,18 @@ export function climateLine(
   insideC?: number | null,
 ): { text: string; tone: ClimateTone } | null {
   if (!h) return null
-  const inside = insideC != null ? `${temp(insideC)} in the car` : ''
+  const temps = [
+    insideC != null ? `${temp(insideC)} in the car` : '',
+    h.outsideC != null ? `${temp(h.outsideC)} outside` : '',
+  ].filter(Boolean)
   const line = (text: string, tone: ClimateTone) => ({
-    text: [text, inside].filter(Boolean).join(' · '),
+    text: [text, ...temps].filter(Boolean).join(' · '),
     tone,
   })
   const acted = (runs: ClimateRun[]) => runs.filter((r) => r.outcome !== 'not_needed')
   const show = (runs: ClimateRun[]) => {
     const r = mostTelling(runs)
-    return line(outcomeText(r), outcomeTone(r))
+    return line(outcomeText(r, h.outsideC == null), outcomeTone(r))
   }
   const on = climateModes.filter((m) => enabled(h, m))
   if (next && on.length) {
@@ -130,5 +138,5 @@ export function climateLine(
   } else if (acted(h.last).length) {
     return show(acted(h.last))
   }
-  return inside ? line('', 'muted') : null
+  return temps.length ? line('', 'muted') : null
 }

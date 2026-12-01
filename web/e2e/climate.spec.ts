@@ -65,7 +65,7 @@ test('turn on car heating, confirm it on the phone, and see it on the Overview',
 
   await page.goto('/')
   await expect(page.getByTestId('climate-plan')).toContainText('Heating on since 19:00, after Heat now')
-  await expect(page.getByTestId('climate-plan')).toContainText('1 °C in the car')
+  await expect(page.getByTestId('climate-plan')).toContainText('1 °C in the car · 1 °C outside')
   // The car's climate from Home Assistant, next to Home and Unplugged.
   await expect(page.getByTestId('climate')).toHaveText('Heating')
   await page.goto('/activity')
@@ -93,8 +93,9 @@ test('turn on car cooling, and on a hot day it cools by itself', async ({ page }
   await expect(on).toContainText('Cooling the car to 21 °C: 30 °C outside, Evening class leaves at 19:03.')
 
   await page.goto('/')
-  await expect(page.getByTestId('climate-plan')).toContainText('Cooling on since 19:00 (30 °C outside)')
-  await expect(page.getByTestId('climate-plan')).toContainText('30 °C in the car')
+  await expect(page.getByTestId('climate-plan')).toHaveText(
+    'Cooling on since 19:00 · 30 °C in the car · 30 °C outside',
+  )
   await expect(page.getByTestId('climate')).toHaveText('Cooling')
   await page.goto('/activity')
   await expect(
