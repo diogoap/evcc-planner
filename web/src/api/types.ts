@@ -602,8 +602,12 @@ export interface ClimateRun {
   retry?: boolean
 }
 
-/** Car climate on the Overview: its settings and each mode's latest decision for a departure ahead or recent. */
+/**
+ * Car climate on the Overview: its settings, the outside sensor's reading now (absent without a usable
+ * one), and each mode's latest decision for a departure ahead or recent.
+ */
 export interface ClimateSummary extends ClimateSettings {
+  outsideC?: number
   last: ClimateRun[]
 }
 

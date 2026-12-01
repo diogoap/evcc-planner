@@ -84,11 +84,18 @@ function enabled(h: ClimateSummary, mode: ClimateMode) {
   return mode === 'cool' ? h.coolEnabled : h.heatEnabled
 }
 
+/** Whether a mode would turn on at the outside sensor's reading now: below heating's or above cooling's threshold. */
+function wouldRun(h: ClimateSummary, mode: ClimateMode) {
+  if (h.outsideC == null) return false
+  return mode === 'cool' ? h.outsideC > h.aboveC : h.outsideC < h.belowC
+}
+
 /**
- * The Overview's Climate row: the next departure's decision once made (the most telling of heating's
- * and cooling's), else when each mode still to decide would heat or cool, else the latest decision;
- * with the temperature inside the car (the climate's current_temperature) when known. Null while
- * heating and cooling are off and nothing was decided recently.
+ * The Overview's Climate row: the temperature inside the car (the climate's current_temperature),
+ * after what car climate does about the next departure, when it does something. That is its
+ * decision once made (the most telling of heating's and cooling's), or, before it decides, when it
+ * will heat or cool, shown only while the outside sensor's reading now is past that mode's threshold.
+ * "Not needed" shows nothing. Null when there is nothing to show.
  */
 export function climateLine(
   h: ClimateSummary | undefined,
@@ -96,39 +103,32 @@ export function climateLine(
   insideC?: number | null,
 ): { text: string; tone: ClimateTone } | null {
   if (!h) return null
-  const inside = insideC != null ? ` · ${temp(insideC)} in the car` : ''
+  const inside = insideC != null ? `${temp(insideC)} in the car` : ''
+  const line = (text: string, tone: ClimateTone) => ({
+    text: [text, inside].filter(Boolean).join(' · '),
+    tone,
+  })
+  const acted = (runs: ClimateRun[]) => runs.filter((r) => r.outcome !== 'not_needed')
+  const show = (runs: ClimateRun[]) => {
+    const r = mostTelling(runs)
+    return line(outcomeText(r), outcomeTone(r))
+  }
   const on = climateModes.filter((m) => enabled(h, m))
-  const show = (r: ClimateRun) => ({ text: outcomeText(r) + inside, tone: outcomeTone(r) })
   if (next && on.length) {
     const decided = h.last.filter((r) => r.tripKey === next.tripKeys[0])
-    const acted = decided.filter((r) => r.outcome !== 'not_needed')
-    if (acted.length) return show(mostTelling(acted))
-    const pending = on.filter((m) => !decided.some((r) => r.mode === m))
-    if (pending.length) {
-      const depart = new Date(next.departAt).getTime()
-      const times = pending.map((m) => {
-        const lead = m === 'cool' ? h.coolLeadMin : h.heatLeadMin
-        return clock(new Date(depart - lead * 60000).toISOString())
-      })
-      // Both at the same time: it is said once, at the end.
-      const once = times.length > 1 && times.every((t) => t === times[0])
-      const parts = pending.map((m, i) => {
-        const rule =
-          m === 'cool'
-            ? `Above ${temp(h.aboveC)}: cools to ${temp(h.coolTargetC)}`
-            : `Below ${temp(h.belowC)}: heats to ${temp(h.heatTargetC)}`
-        return once ? rule : `${rule} at ${times[i]}`
-      })
-      const when = once ? `, at ${times[0]} before ` : ', before '
-      return { text: `${parts.join(' · ')}${when}${next.firstTitle}${inside}`, tone: 'muted' }
+    if (acted(decided).length) return show(acted(decided))
+    const due = on.find((m) => !decided.some((r) => r.mode === m) && wouldRun(h, m))
+    if (due) {
+      const lead = due === 'cool' ? h.coolLeadMin : h.heatLeadMin
+      const at = clock(new Date(new Date(next.departAt).getTime() - lead * 60000).toISOString())
+      const rule =
+        due === 'cool'
+          ? `Above ${temp(h.aboveC)}: cools to ${temp(h.coolTargetC)}`
+          : `Below ${temp(h.belowC)}: heats to ${temp(h.heatTargetC)}`
+      return line(`${rule} at ${at}, before ${next.firstTitle}`, 'muted')
     }
-    // Every mode that is on found it not needed: one line with each rule.
-    const rules = decided.map(ruleText).filter(Boolean).join(', ')
-    return {
-      text: `Not needed: ${outsideText(decided[0])}${rules ? ` (${rules})` : ''}${inside}`,
-      tone: 'muted',
-    }
+  } else if (acted(h.last).length) {
+    return show(acted(h.last))
   }
-  if (!h.last.length) return null
-  return show(mostTelling(h.last))
+  return inside ? line('', 'muted') : null
 }

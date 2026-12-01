@@ -139,7 +139,7 @@ describe('ReadyCard', () => {
     expect(w.get('[data-testid=evcc-plan]').text()).toBe('None')
   })
 
-  it('shows car climate for the next departure while heating or cooling is on', () => {
+  it("shows the car's inside temperature, and when it will heat or cool while the outside is past the threshold", () => {
     expect(ready(plan()).find('[data-testid=climate-plan]').exists()).toBe(false)
     const climateSummary = {
       climateEntity: 'climate.car',
@@ -156,13 +156,16 @@ describe('ReadyCard', () => {
       coolTargetC: 21,
       coolAskPlugged: false,
       coolAskUnplugged: true,
+      outsideC: 12,
       last: [],
     }
     const climate = { mode: 'off', action: 'off', currentC: 9.5, since: '2026-11-09T16:00:00Z' }
-    const w = ready(plan(), { ...status, climateSummary, climate })
-    expect(w.get('dt:has(+ [data-testid=climate-plan])').text()).toBe('Climate')
-    expect(w.get('[data-testid=climate-plan]').text()).toBe(
-      'Below 3 °C: heats to 20 °C at 07:33 · Above 25 °C: cools to 21 °C at 07:38, before School drop-off · 9.5 °C in the car',
+    const mild = ready(plan(), { ...status, climateSummary, climate })
+    expect(mild.get('dt:has(+ [data-testid=climate-plan])').text()).toBe('Climate')
+    expect(mild.get('[data-testid=climate-plan]').text()).toBe('9.5 °C in the car')
+    const cold = ready(plan(), { ...status, climateSummary: { ...climateSummary, outsideC: 1.5 }, climate })
+    expect(cold.get('[data-testid=climate-plan]').text()).toBe(
+      'Below 3 °C: heats to 20 °C at 07:33, before School drop-off · 9.5 °C in the car',
     )
   })
 

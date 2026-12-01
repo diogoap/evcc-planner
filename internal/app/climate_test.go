@@ -593,8 +593,18 @@ func TestCarCoolingTurnsOnByItselfWhilePluggedIn(t *testing.T) {
 	if c := status.Climate; c == nil || c.Action != "cooling" || *c.CurrentC != 29 {
 		t.Errorf("climate = %+v", status.Climate)
 	}
-	if s := status.Summary; s == nil || !s.CoolEnabled || s.HeatEnabled || len(s.Last) != 1 || s.Last[0].Mode != model.ClimateCool {
+	// The outside reading now, for the Overview's Climate row.
+	if s := status.Summary; s == nil || !s.CoolEnabled || s.HeatEnabled || len(s.Last) != 1 || s.Last[0].Mode != model.ClimateCool ||
+		s.OutsideC == nil || *s.OutsideC != 29 {
 		t.Errorf("summary = %+v", status.Summary)
+	}
+	// Without a usable reading, none.
+	ta.climate().SetOutside(nil, time.Time{})
+	ta.heatCheck()
+	status.Summary = nil
+	ta.json("GET", "/api/status", nil, http.StatusOK, &status)
+	if s := status.Summary; s == nil || s.OutsideC != nil {
+		t.Errorf("summary without a reading = %+v", status.Summary)
 	}
 }
 

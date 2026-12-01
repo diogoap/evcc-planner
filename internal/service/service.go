@@ -87,6 +87,7 @@ type Service struct {
 	haOKAt     time.Time
 	carLoc     *LocationView  // from the optional car location sensor
 	carClimate *ClimateStatus // car climate's entity, for the Overview
+	carOutside *float64       // car climate's outside sensor, when its reading is usable
 	consNote   consumptionNote
 	listenErr  error // the notification button listener
 	listenOK   bool

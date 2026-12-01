@@ -94,20 +94,31 @@ describe('car climate texts', () => {
     expect(outcomeTone(run({ outcome: 'not_needed' }))).toBe('muted')
   })
 
-  it("shows the next departure's decision, else when it would heat or cool, with the car's inside temperature", () => {
+  it("shows the car's inside temperature, and when it will heat or cool only while the outside is past the threshold", () => {
     expect(climateLine(undefined, next, 10)).toBeNull()
-    expect(climateLine(summary({}), next, 10)).toEqual({
+    // Mild outside: only the temperature inside the car.
+    expect(climateLine(summary({ outsideC: 8 }), next, 10)).toEqual({
+      text: '10 °C in the car',
+      tone: 'muted',
+    })
+    expect(climateLine(summary({}), next, 10)?.text).toBe('10 °C in the car')
+    expect(climateLine(summary({ outsideC: 8 }), next)).toBeNull()
+    // Below heating's threshold now: when it will heat.
+    expect(climateLine(summary({ outsideC: 2 }), next, 10)).toEqual({
       text: 'Below 3 °C: heats to 20 °C at 07:33, before School drop-off · 10 °C in the car',
       tone: 'muted',
     })
-    // Without the climate's reading, no inside temperature.
-    expect(climateLine(summary({}), next)?.text).toBe(
-      'Below 3 °C: heats to 20 °C at 07:33, before School drop-off',
-    )
-    expect(climateLine(summary({ heatEnabled: false, coolEnabled: true, coolLeadMin: 10 }), next)?.text).toBe(
+    expect(climateLine(summary({ outsideC: 3 }), next)).toBeNull()
+    // Above cooling's threshold now: when it will cool.
+    const cool = summary({ heatEnabled: true, coolEnabled: true, coolLeadMin: 10 })
+    expect(climateLine({ ...cool, outsideC: 29 }, next)?.text).toBe(
       'Above 25 °C: cools to 21 °C at 07:38, before School drop-off',
     )
-    const decided = summary({ last: [run({ onAt: '2026-11-10T06:33:00Z' })] })
+    expect(climateLine({ ...cool, outsideC: 25 }, next, 24)?.text).toBe('24 °C in the car')
+    // A mode that is off says nothing.
+    expect(climateLine(summary({ outsideC: 29 }), next, 10)?.text).toBe('10 °C in the car')
+
+    const decided = summary({ outsideC: 2, last: [run({ onAt: '2026-11-10T06:33:00Z' })] })
     expect(climateLine(decided, next, 14.2)).toEqual({
       text: 'Heating on since 07:33 (2 °C outside) · 14.2 °C in the car',
       tone: 'ok',
@@ -122,20 +133,18 @@ describe('car climate texts', () => {
     expect(climateLine(decided, later)?.text).toBe(
       'Below 3 °C: heats to 20 °C at 14:18, before School pickup',
     )
-    // Turned off: only a recent decision shows.
-    expect(climateLine(summary({ heatEnabled: false }), next)).toBeNull()
+    // Turned off: only a recent decision that did something shows.
+    expect(climateLine(summary({ heatEnabled: false, outsideC: 2 }), next)).toBeNull()
     expect(climateLine({ ...decided, heatEnabled: false }, later)?.text).toBe(
       'Heating on since 07:33 (2 °C outside)',
     )
+    const mildDay = summary({ heatEnabled: false, last: [run({ outcome: 'not_needed', outsideC: 8 })] })
+    expect(climateLine(mildDay, later, 9)?.text).toBe('9 °C in the car')
   })
 
   it('combines heating and cooling for one departure', () => {
-    // At the same time, the time is said once.
-    expect(climateLine(summary({ coolEnabled: true }), next)?.text).toBe(
-      'Below 3 °C: heats to 20 °C · Above 25 °C: cools to 21 °C, at 07:33 before School drop-off',
-    )
-    const both = { heatEnabled: true, coolEnabled: true, heatLeadMin: 30, coolLeadMin: 10 }
-    // Heating found it not needed; cooling decides later.
+    const both = { heatEnabled: true, coolEnabled: true, heatLeadMin: 30, coolLeadMin: 10, outsideC: 28 }
+    // Heating found it not needed; it is hot, so cooling will turn on.
     const notCold = run({ outcome: 'not_needed', outsideC: 28, decidedAt: '2026-11-10T06:18:00Z' })
     expect(climateLine(summary({ ...both, last: [notCold] }), next)?.text).toBe(
       'Above 25 °C: cools to 21 °C at 07:38, before School drop-off',
@@ -145,11 +154,11 @@ describe('car climate texts', () => {
     expect(climateLine(summary({ ...both, last: [on, notCold] }), next)?.text).toBe(
       'Cooling on since 07:38 (28 °C outside)',
     )
-    // Neither needed: one line with both rules.
+    // Neither needed: only the temperature inside.
     const notHot = cooled({ outcome: 'not_needed', outsideC: 12 })
     const mild = run({ outcome: 'not_needed', outsideC: 12 })
-    expect(climateLine(summary({ ...both, last: [notHot, mild] }), next, 11)).toEqual({
-      text: 'Not needed: 12 °C outside (cools above 25 °C, heats below 3 °C) · 11 °C in the car',
+    expect(climateLine(summary({ ...both, outsideC: 12, last: [notHot, mild] }), next, 11)).toEqual({
+      text: '11 °C in the car',
       tone: 'muted',
     })
     // A problem with one mode shows over the other's "not needed".

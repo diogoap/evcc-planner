@@ -122,7 +122,9 @@ func (s *Service) SaveClimateSettings(ctx context.Context, v model.ClimateSettin
 		return nil
 	})
 	if err == nil {
-		s.pollClimate(ctx, v.ClimateEntity) // the Overview's badge follows a new entity right away
+		// The Overview follows new entities right away.
+		s.pollClimate(ctx, v.ClimateEntity)
+		s.pollOutside(ctx, v.OutsideEntity)
 	}
 	return v, err
 }
@@ -240,6 +242,7 @@ func (s *Service) CheckClimate(ctx context.Context) error {
 		return errors.Join(errEnd, err)
 	}
 	s.pollClimate(ctx, cs.ClimateEntity)
+	s.pollOutside(ctx, cs.OutsideEntity)
 	if !cs.HeatEnabled && !cs.CoolEnabled {
 		return errEnd
 	}
@@ -492,6 +495,20 @@ func (s *Service) pollClimate(ctx context.Context, entity string) {
 	s.mu.Unlock()
 }
 
+// pollOutside reads the outside sensor for the Overview's Climate row,
+// which says when heating or cooling will turn on only while the reading is
+// past its threshold (every minute, with car climate's check); nil without a
+// usable reading.
+func (s *Service) pollOutside(ctx context.Context, entity string) {
+	var c *float64
+	if entity != "" {
+		c = s.outsideSensor(ctx, s.Clients().Climate, entity).c
+	}
+	s.mu.Lock()
+	s.carOutside = c
+	s.mu.Unlock()
+}
+
 // climateFailed records a failed attempt: tried again before the departure
 // while retry allows, up to climateTries. Only the first and the last
 // failure are in the activity log.
@@ -711,11 +728,13 @@ func (s *Service) carLocation(ctx context.Context, entity string) *homeassistant
 
 // ---- views ----
 
-// ClimateSummary is car climate on the Overview: its settings and, for each
-// mode, the latest decision whose departure is ahead or recent.
+// ClimateSummary is car climate on the Overview: its settings, the outside
+// sensor's reading now (when usable), and, for each mode, the latest
+// decision whose departure is ahead or recent.
 type ClimateSummary struct {
 	model.ClimateSettings
-	Last []model.ClimateRun `json:"last"`
+	OutsideC *float64           `json:"outsideC,omitempty"`
+	Last     []model.ClimateRun `json:"last"`
 }
 
 // climateSummary is nil while heating and cooling are off and nothing was
@@ -738,7 +757,10 @@ func (s *Service) climateSummary() *ClimateSummary {
 	if !cs.HeatEnabled && !cs.CoolEnabled && len(last) == 0 {
 		return nil
 	}
-	return &ClimateSummary{ClimateSettings: cs, Last: last}
+	s.mu.RLock()
+	outside := s.carOutside
+	s.mu.RUnlock()
+	return &ClimateSummary{ClimateSettings: cs, OutsideC: outside, Last: last}
 }
 
 // ClimateView is car climate under Settings: what the sensors read now,

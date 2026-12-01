@@ -801,13 +801,18 @@ flowchart TD
 | Skipped | "Cooling not on: no outside temperature sensor (cooling needs one)" | `climate.skip` |
 | Failed | "Heating failed: home assistant unreachable; trying again" | `climate.on`, as a failure |
 
-The Overview's car card has a Climate row. Before the departure's time, it
-says when each mode that is on would turn on: "Below 3 °C: heats to 20 °C ·
-Above 25 °C: cools to 21 °C, at 07:33 before School drop-off · 10 °C in the
-car". Once decided, it shows what was done; when one mode turned on (or had a
-problem) and the other wasn't needed, the one that acted shows. Every row
-ends with the temperature inside the car (the climate's `current_temperature`)
-when Home Assistant reports it.
+The Overview's car card has a Climate row with the temperature inside the car
+(the climate's `current_temperature`, when Home Assistant reports it): "10 °C
+in the car". Before it, it says what car climate does about the next
+departure, only when it does something:
+
+- **Before the departure's time**, when it will turn on, but only while the
+  outside sensor's reading now (read every minute) is past that mode's
+  threshold: "Below 3 °C: heats to 20 °C at 07:33, before School drop-off ·
+  1 °C in the car". On a mild day the row shows only the inside temperature.
+- **Once decided**, what was done ("Cooling on since 07:33 (29 °C outside)"),
+  or a problem ("Heating not on: …"). When one mode acted and the other wasn't
+  needed, the one that acted shows; "not needed" alone shows nothing.
 
 **Climate badge:** with a climate entity chosen (also while heating and
 cooling are off), the car card shows the climate's state next to Home/Away and
