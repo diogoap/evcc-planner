@@ -41,6 +41,7 @@ const toggles: {
     | 'planSent'
     | 'extraPlan'
     | 'heatingOn'
+    | 'coolingOn'
   label: string
   hint: string
 }[] = [
@@ -92,7 +93,12 @@ const toggles: {
   {
     key: 'heatingOn',
     label: 'Car heating on',
-    hint: 'Tells you when car heating (Settings → Climate) turns the car’s climate on, by itself or after Heat now. Also in quiet hours, as the car is about to leave; cleared after 30 minutes.',
+    hint: 'Tells you when car climate (Settings → Climate) turns the heating on, by itself or after Heat now. Also in quiet hours, as the car is about to leave; cleared after 30 minutes.',
+  },
+  {
+    key: 'coolingOn',
+    label: 'Car cooling on',
+    hint: 'Tells you when car climate (Settings → Climate) turns the cooling on, by itself or after Cool now. Also in quiet hours, as the car is about to leave; cleared after 30 minutes.',
   },
 ]
 
@@ -103,6 +109,7 @@ const verbTitles: Record<NotificationVerb, string> = {
   count: 'Count it',
   notrip: 'Not a trip',
   heat: 'Heat now',
+  cool: 'Cool now',
 }
 
 const stateText: Record<PhoneNotification['state'], string> = {

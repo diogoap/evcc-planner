@@ -116,11 +116,18 @@ func NotificationCopies() []NotificationCopy {
 			Note:     "Once per departure: later changes to its plan come without a message. " + planAtOnce},
 		{Setting: "heating", Kind: model.NotifyHeatAsk, Title: "Heat the car?", Buttons: []string{model.VerbHeat, model.VerbView},
 			Messages: []string{"{outside}, {trip} leaves at {time}. Heat it to {target} °C?"},
-			Note: "{outside}: “1 °C outside” from the outside temperature sensor, or “A low of 1 °C forecast” from the " +
-				"weather forecast. Also in quiet hours; cleared after 30 minutes without an answer."},
+			Note: "{outside}: “1 °C outside” from the outside temperature sensor. " +
+				"Also in quiet hours; cleared after 30 minutes without an answer."},
 		{Setting: "heatingOn", Kind: model.NotifyHeatOn, Title: "Car heating on", Buttons: view,
 			Messages: []string{"Heating the car to {target} °C: {outside}, {trip} leaves at {time}."},
-			Note:     "When car heating turns the climate on, by itself or after Heat now. Also in quiet hours; cleared after 30 minutes."},
+			Note:     "When car climate turns the heating on, by itself or after Heat now. Also in quiet hours; cleared after 30 minutes."},
+		{Setting: "cooling", Kind: model.NotifyCoolAsk, Title: "Cool the car?", Buttons: []string{model.VerbCool, model.VerbView},
+			Messages: []string{"{outside}, {trip} leaves at {time}. Cool it to {target} °C?"},
+			Note: "{outside}: “29 °C outside” from the outside temperature sensor. " +
+				"Also in quiet hours; cleared after 30 minutes without an answer."},
+		{Setting: "coolingOn", Kind: model.NotifyCoolOn, Title: "Car cooling on", Buttons: view,
+			Messages: []string{"Cooling the car to {target} °C: {outside}, {trip} leaves at {time}."},
+			Note:     "When car climate turns the cooling on, by itself or after Cool now. Also in quiet hours; cleared after 30 minutes."},
 		{Setting: "arrival", Kind: model.NotifyArrived, Title: "Back home: plug in", ai: true,
 			Buttons: []string{model.VerbSnooze, model.VerbView},
 			Messages: []string{

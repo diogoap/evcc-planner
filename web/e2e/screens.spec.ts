@@ -116,12 +116,11 @@ const screens: Screen[] = [
   {
     name: 'settings-climate',
     open: async (page) => {
-      const heating = await (await page.request.get('/api/settings/heating')).json()
-      expect(
-        (await page.request.put('/api/settings/heating', { data: { ...heating, enabled: true } })).status(),
-      ).toBe(200)
+      const climate = await (await page.request.get('/api/settings/climate')).json()
+      const on = { ...climate, heatEnabled: true, coolEnabled: true }
+      expect((await page.request.put('/api/settings/climate', { data: on })).status()).toBe(200)
       await settingsTab('Climate')(page)
-      await expect(page.getByTestId('heating-now')).toBeVisible()
+      await expect(page.getByTestId('climate-now')).toBeVisible()
     },
   },
   { name: 'settings-connections', open: settingsTab('Connections') },

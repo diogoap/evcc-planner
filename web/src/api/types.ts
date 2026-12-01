@@ -539,75 +539,81 @@ export interface Status {
   location: CarLocation | null
   /** Connections that need attention: the Overview's health line. */
   health: HealthIssue[]
-  /** Car heating's settings and latest decision; absent while it is off and nothing was decided recently. */
-  heating?: HeatingSummary
+  /** Car climate's settings and latest decisions; absent while heating and cooling are off and nothing was decided recently. */
+  climateSummary?: ClimateSummary
   /** The car's climate from Home Assistant; absent without a climate entity, or when it can't be read. */
   climate?: CarClimate
 }
 
-/** Car heating: before a departure from home, when it is cold, the car's climate is turned on. */
-export interface HeatingSettings {
-  enabled: boolean
+export type ClimateMode = 'heat' | 'cool'
+
+/**
+ * Car climate: before a departure from home, the car's climate is turned on to heat when it is
+ * cold, or to cool when it is hot. The entities are shared; the rest is set for each mode.
+ */
+export interface ClimateSettings {
+  /** The car's Home Assistant climate entity. */
+  climateEntity: string
+  /** The outside temperature sensor heating and cooling compare with. */
+  outsideEntity: string
+  heatEnabled: boolean
   /** Heats when the outside temperature is below this (°C). */
   belowC: number
   /** Minutes before the departure. */
-  leadMin: number
-  /** The car's Home Assistant climate entity. */
-  climateEntity: string
-  /** An outside temperature sensor; without one, the forecast's lowest for the day is used. */
-  outsideEntity: string
-  targetC: number
+  heatLeadMin: number
+  heatTargetC: number
   /** Ask on the phone first while plugged in, and while unplugged. */
-  askPlugged: boolean
-  askUnplugged: boolean
+  heatAskPlugged: boolean
+  heatAskUnplugged: boolean
+  coolEnabled: boolean
+  /** Cools when the outside temperature is above this (°C). */
+  aboveC: number
+  coolLeadMin: number
+  coolTargetC: number
+  coolAskPlugged: boolean
+  coolAskUnplugged: boolean
 }
 
-export type HeatingOutcome = 'heated' | 'asked' | 'confirmed' | 'no_answer' | 'warm' | 'skipped' | 'failed'
+export type ClimateOutcome = 'on' | 'asked' | 'confirmed' | 'no_answer' | 'not_needed' | 'skipped' | 'failed'
 
-/** Car heating's decision for one departure. */
-export interface HeatingRun {
+/** Car climate's decision for one departure and one mode. */
+export interface ClimateRun {
   id: number
   key: string
+  mode: ClimateMode
   tripKey: string
   title: string
   departAt: string
   decidedAt: string
-  outcome: HeatingOutcome
+  outcome: ClimateOutcome
   reason?: string
+  /** The outside sensor's reading it decided on. */
   outsideC?: number
-  /** sensor, or forecast (the day's lowest). */
-  outsideSource?: 'sensor' | 'forecast'
-  belowC: number
+  /** The threshold it compared with: belowC for heating, aboveC for cooling. */
+  belowC?: number
+  aboveC?: number
   /** Absent: unknown (EVCC's data too old). */
   plugged?: boolean
   targetC?: number
   hvacMode?: string
-  heatedAt?: string
+  onAt?: string
   notificationId?: number
   tries?: number
   retry?: boolean
 }
 
-/** Car heating on the Overview. */
-export interface HeatingSummary {
-  enabled: boolean
-  belowC: number
-  leadMin: number
-  targetC: number
-  askPlugged: boolean
-  askUnplugged: boolean
-  /** The latest decision whose departure is ahead or recent. */
-  last?: HeatingRun
+/** Car climate on the Overview: its settings and each mode's latest decision for a departure ahead or recent. */
+export interface ClimateSummary extends ClimateSettings {
+  last: ClimateRun[]
 }
 
-/** Car heating under Settings: the sensors now, what would be sent, and recent decisions. */
-export interface HeatingView {
-  settings: HeatingSettings
+/** Car climate under Settings: the sensors now, what would be sent, and recent decisions. */
+export interface ClimateView {
+  settings: ClimateSettings
+  /** The outside sensor's reading now, or why there is none. */
   outside: {
     c: number | null
-    source?: 'sensor' | 'forecast'
     at?: string
-    /** Why the sensor isn't used. */
     note?: string
   }
   climate: {
@@ -616,13 +622,15 @@ export interface HeatingView {
     minC?: number
     maxC?: number
     modes: string[]
-    /** The mode it would turn on, and the target it would send. */
-    mode?: string
-    sendC?: number
+    /** The mode it would turn on to heat and to cool, and the target it would send. */
+    heatMode?: string
+    heatC?: number
+    coolMode?: string
+    coolC?: number
     error?: string
   }
   notes: string[]
-  recent: HeatingRun[]
+  recent: ClimateRun[]
 }
 
 /** A connection with an error: what went wrong, and when it last worked. */
@@ -676,7 +684,7 @@ export interface CarLocation {
   since: string
 }
 
-/** The car's climate from Home Assistant (car heating's climate entity). */
+/** The car's climate from Home Assistant (car climate's entity). */
 export interface CarClimate {
   /** The HVAC mode: off, heat_cool, heat, cool, … */
   mode: string
@@ -946,7 +954,7 @@ export type ActivityType =
   | 'evcc'
   | 'advice'
   | 'notification'
-  | 'heating'
+  | 'climate'
   | 'api'
   | 'system'
 
@@ -1041,8 +1049,9 @@ export interface NotificationSettings {
   eveningAt: string
   /** A message when the planner sends EVCC a plan for a departure by itself, once per departure. */
   planSent: boolean
-  /** A message when car heating turns the car's climate on, by itself or after Heat now. */
+  /** Messages when car climate turns the heating or the cooling on, by itself or after Heat now or Cool now. */
   heatingOn: boolean
+  coolingOn: boolean
 }
 
 /** What a kind of notification says: {…} is filled in when sent, […] only when it applies. */
@@ -1083,8 +1092,10 @@ export type NotificationKind =
   | 'info'
   | 'heat_ask'
   | 'heat_on'
+  | 'cool_ask'
+  | 'cool_on'
 
-export type NotificationVerb = 'snooze' | 'skip' | 'view' | 'count' | 'notrip' | 'heat'
+export type NotificationVerb = 'snooze' | 'skip' | 'view' | 'count' | 'notrip' | 'heat' | 'cool'
 
 export interface PhoneNotification {
   id: number

@@ -309,10 +309,20 @@ Scope:
 <details>
 <summary><b>Car heating</b> ✅ (2026-11-27)</summary>
 
-Before a departure from home, when it is cold outside, turn on the car's climate in Home Assistant, by itself or after a confirmation on the phone. UI: Settings → Climate (named for cooling later), and a Heating row and a climate badge on the Overview. Every rule: [AUTOMATION.md](AUTOMATION.md#car-heating).
+Before a departure from home, when it is cold outside, turn on the car's climate in Home Assistant, by itself or after a confirmation on the phone. UI: Settings → Climate (named for cooling later), and a Heating row and a climate badge on the Overview. Every rule: [AUTOMATION.md](AUTOMATION.md#car-climate).
 
 - **Decisions (2026-11-27):** only departures from home; the outside temperature comes from a Home Assistant sensor (the car's own temperature isn't enough), else the weather forecast's lowest for the day; asking first is set separately for plugged in and unplugged; the question and the "Car heating on" message come in quiet hours too, and both are cleared after 30 minutes; once per departure; the planner never turns the climate off (the car's timer does), and leaves one that is already on alone; failures show in the app only.
 - **Built:** `climate.set_temperature` then `climate.set_hvac_mode` through the existing Home Assistant client (`internal/homeassistant/climate.go`, with a demo climate stub); a per-minute job apart from the EVCC check; one decision per departure in a new `heating_runs` table; a pure `decideHeating`; the **Heat now** button; `heating.on` and `heating.skip` in the activity log. Tests: the decision table, API tests for each outcome, the live test only reads.
+
+</details>
+
+<details>
+<summary><b>Car cooling</b> ✅ (2026-12-01)</summary>
+
+Car heating became **car climate**: the same, also for hot days, and with the outside sensor only. Heating and cooling share the car's climate entity and the outside temperature sensor; each has its own switch, threshold (heat below, cool above), minutes before departure, target, and ask-first settings, and its own "… on" message switch. UI: Settings → Climate with a Heating and a Cooling section, and a Climate row on the Overview. Every rule: [AUTOMATION.md](AUTOMATION.md#car-climate).
+
+- **Decisions (2026-12-01):** heating and cooling use the outside sensor only: no fallback to the forecast's high (it would cool on summer mornings), and for the same reason heating no longer falls back to the forecast's low; the sensor is required to turn either on, and a sensor that can't be read (Home Assistant unreachable) is tried again like the climate; car heating's settings and decisions are not carried over (set up again); heating and cooling each decide once per departure at their own time; the thresholds can't overlap (heat below at most 15 °C, cool above at least 18 °C); "Cool the car?" (🌡️, **Cool now**) and "Car cooling on" (🧊) follow heating's rules (quiet hours too, cleared after 30 minutes).
+- **Built:** `ClimateSettings`, decisions with a mode in a new `climate_runs` table (`heating_runs` and the old settings are dropped; outcomes named to fit both: `on`, `not_needed`), a pure `decideClimate`, `CoolMode`, `/api/settings/climate` and `/api/climate`, `climate.on` and `climate.skip` in the activity log (old `heating.*` entries show under the same type). The demo car's inside temperature follows the demo outside temperature, so it cools on a hot demo day.
 
 </details>
 

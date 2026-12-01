@@ -17,7 +17,7 @@ export const typeLabels: Record<ActivityType, string> = {
   evcc: 'EVCC plans and changes',
   advice: 'Advice',
   notification: 'Notifications',
-  heating: 'Car heating',
+  climate: 'Car climate',
   api: 'External API calls',
   system: 'Maintenance',
 }
@@ -31,6 +31,8 @@ const subjectLabels: Record<string, string> = {
   adjustment: 'EVCC change',
   advice: 'Advice',
   notification: 'Notification',
+  climate: 'Car climate',
+  // Before cooling came, car climate was car heating.
   heating: 'Car heating',
   system: 'Maintenance',
 }
@@ -134,10 +136,22 @@ const fieldLabels: Record<string, string> = {
   chargeIndicator: 'Charge indicator',
   before: 'Older than',
   deleted: 'Deleted',
-  belowC: 'Heat below (°C)',
-  leadMin: 'Minutes before departure',
   climateEntity: 'Car climate',
   outsideEntity: 'Outside temperature sensor',
+  heatEnabled: 'Car heating',
+  belowC: 'Heat below (°C)',
+  heatLeadMin: 'Heating: minutes before departure',
+  heatTargetC: 'Heating: target temperature (°C)',
+  heatAskPlugged: 'Heating: ask while plugged in',
+  heatAskUnplugged: 'Heating: ask while unplugged',
+  coolEnabled: 'Car cooling',
+  aboveC: 'Cool above (°C)',
+  coolLeadMin: 'Cooling: minutes before departure',
+  coolTargetC: 'Cooling: target temperature (°C)',
+  coolAskPlugged: 'Cooling: ask while plugged in',
+  coolAskUnplugged: 'Cooling: ask while unplugged',
+  // Car heating's settings before cooling came.
+  leadMin: 'Minutes before departure',
   targetC: 'Target temperature (°C)',
   askPlugged: 'Ask while plugged in',
   askUnplugged: 'Ask while unplugged',
@@ -146,6 +160,7 @@ const fieldLabels: Record<string, string> = {
   outsideSource: 'Outside temperature from',
   plugged: 'Plugged in',
   heatingOn: 'Car heating on',
+  coolingOn: 'Car cooling on',
 }
 
 /** Label for a recorded field; "enabled" in advice settings is daily advice itself. */

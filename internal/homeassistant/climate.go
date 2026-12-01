@@ -11,7 +11,8 @@ import (
 )
 
 // ClimateController reads entities (the car's climate and the outside
-// temperature sensor) and turns the car's climate on, for car heating.
+// temperature sensor) and turns the car's climate on, for car climate
+// (heating and cooling).
 type ClimateController interface {
 	Locator
 	// SetClimate sets the target temperature and turns the climate on in
@@ -88,6 +89,17 @@ func (c Climate) HeatMode() (string, bool) {
 	return "", false
 }
 
+// CoolMode is the mode that cools: cool, else heat_cool, else auto, if the
+// entity offers one.
+func (c Climate) CoolMode() (string, bool) {
+	for _, m := range []string{"cool", "heat_cool", "auto"} {
+		if slices.Contains(c.Modes, m) {
+			return m, true
+		}
+	}
+	return "", false
+}
+
 // Clamp rounds a target temperature to the entity's step (0.5 when it
 // reports none) and keeps it within its range.
 func (c Climate) Clamp(t float64) float64 {
@@ -153,6 +165,10 @@ const (
 // stubOutsideLag is how old the demo outside temperature reading is.
 const stubOutsideLag = 5 * time.Minute
 
+// stubInside is the demo car's inside temperature while the outside
+// temperature is unavailable; otherwise it follows the outside.
+const stubInside = 10.0
+
 // ClimateCall is a SetClimate call the stub received.
 type ClimateCall struct {
 	Entity string
@@ -204,17 +220,25 @@ func (s *ClimateStub) State(_ context.Context, entityID string) (*EntityState, e
 	now := s.Now()
 	switch entityID {
 	case StubClimateEntity:
-		action := "heating"
-		switch s.state {
-		case "off":
+		// The parked car is as warm as it is outside; heat_cool heats or
+		// cools toward the target.
+		inside := stubInside
+		if s.outside != nil {
+			inside = *s.outside
+		}
+		action := "idle"
+		switch {
+		case s.state == "off":
 			action = "off"
-		case "cool":
+		case s.state == "heat", s.state != "cool" && s.target > inside:
+			action = "heating"
+		case s.state == "cool", s.target < inside:
 			action = "cooling"
 		}
 		return &EntityState{EntityID: entityID, State: s.state, LastChanged: now, LastUpdated: now, LastReported: now,
 			Attributes: map[string]any{
 				"hvac_modes": stubModes, "min_temp": 16.0, "max_temp": 26.0, "target_temp_step": 1.0,
-				"temperature": s.target, "current_temperature": 10.0, "hvac_action": action, "friendly_name": "Demo car climate",
+				"temperature": s.target, "current_temperature": inside, "hvac_action": action, "friendly_name": "Demo car climate",
 			}}, nil
 	case StubOutsideEntity:
 		at := s.outsideAt

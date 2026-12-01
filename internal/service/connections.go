@@ -32,7 +32,7 @@ type Integrations struct {
 	Actions    homeassistant.ActionListener
 	NotifyNote string
 	// Climate reads the car's climate and the outside temperature, and
-	// turns the climate on (car heating); nil without a Home Assistant
+	// turns the climate on (car climate); nil without a Home Assistant
 	// token (ClimateNote says why).
 	Climate     homeassistant.ClimateController
 	ClimateNote string

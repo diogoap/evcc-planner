@@ -241,6 +241,17 @@ var migrations = []string{
 		data TEXT NOT NULL
 	);
 	CREATE INDEX heating_runs_depart ON heating_runs(depart_at);`,
+	// Car climate (heating and cooling) replaces car heating: its decisions
+	// and settings start afresh.
+	`DROP TABLE heating_runs;
+	DELETE FROM settings WHERE key = 'heating';
+	CREATE TABLE climate_runs (
+		id INTEGER PRIMARY KEY,
+		key TEXT NOT NULL UNIQUE,
+		depart_at TEXT NOT NULL,
+		data TEXT NOT NULL
+	);
+	CREATE INDEX climate_runs_depart ON climate_runs(depart_at);`,
 }
 
 // Open opens (creating if needed) the database at path and migrates it.
@@ -336,7 +347,7 @@ const (
 	connectionsKey   = "connections"
 	notificationsKey = "notifications"
 	aiKey            = "ai"
-	heatingKey       = "heating"
+	climateKey       = "climate"
 )
 
 // setting decodes a saved settings row over v, which holds the defaults, and
@@ -1250,7 +1261,7 @@ func (s *Store) Cleanup(cutoff time.Time, loc *time.Location) (map[string]int64,
 		{"ai_runs", `DELETE FROM ai_runs WHERE started_at < ?
 			AND id != COALESCE((SELECT MAX(id) FROM ai_runs WHERE status = ?), 0)`,
 			[]any{at, model.AIRunOK}},
-		{"heating_runs", `DELETE FROM heating_runs WHERE depart_at < ?`, []any{at}},
+		{"climate_runs", `DELETE FROM climate_runs WHERE depart_at < ?`, []any{at}},
 	}
 	out := map[string]int64{}
 	err := s.InTx(func(tx *Store) error {
@@ -1274,7 +1285,7 @@ func (s *Store) Cleanup(cutoff time.Time, loc *time.Location) (map[string]int64,
 func (s *Store) Reset() error {
 	for _, table := range []string{"settings", "places", "recurring_templates", "manual_trips", "trip_overrides",
 		"calendar_events", "calendar_sync", "soc_readings", "plan_writes", "forecast_sources", "advice_dismissals",
-		"evcc_adjustments", "audit_events", "notifications", "day_stats", "sensor_readings", "ai_runs", "heating_runs"} {
+		"evcc_adjustments", "audit_events", "notifications", "day_stats", "sensor_readings", "ai_runs", "climate_runs"} {
 		if _, err := s.q.Exec("DELETE FROM " + table); err != nil {
 			return err
 		}
@@ -1414,83 +1425,82 @@ func (s *Store) notifications(where string, args ...any) ([]model.Notification, 
 	return out, rows.Err()
 }
 
-// ---- car heating ----
+// ---- car climate ----
 
-// HeatingSettings returns the saved car heating settings merged onto
+// ClimateSettings returns the saved car climate settings merged onto
 // defaults.
-func (s *Store) HeatingSettings(defaults model.HeatingSettings) (model.HeatingSettings, error) {
+func (s *Store) ClimateSettings(defaults model.ClimateSettings) (model.ClimateSettings, error) {
 	v := defaults
-	if _, err := s.setting(heatingKey, &v); err != nil {
+	if _, err := s.setting(climateKey, &v); err != nil {
 		return defaults, err
 	}
 	return v, nil
 }
 
-// SaveHeatingSettings stores the car heating settings.
-func (s *Store) SaveHeatingSettings(v model.HeatingSettings) error {
-	return s.putSetting(heatingKey, v)
+// SaveClimateSettings stores the car climate settings.
+func (s *Store) SaveClimateSettings(v model.ClimateSettings) error {
+	return s.putSetting(climateKey, v)
 }
 
-// SaveHeatingRun inserts a departure's heating decision (ID 0) or updates
-// it.
-func (s *Store) SaveHeatingRun(r model.HeatingRun) (model.HeatingRun, error) {
+// SaveClimateRun inserts a departure's climate decision for one mode (ID
+// 0) or updates it.
+func (s *Store) SaveClimateRun(r model.ClimateRun) (model.ClimateRun, error) {
 	data, err := json.Marshal(r)
 	if err != nil {
 		return r, err
 	}
 	if r.ID == 0 {
-		res, err := s.q.Exec(`INSERT INTO heating_runs (key, depart_at, data) VALUES (?, ?, ?)`,
+		res, err := s.q.Exec(`INSERT INTO climate_runs (key, depart_at, data) VALUES (?, ?, ?)`,
 			r.Key, fmtTime(r.DepartAt), string(data))
 		if err != nil {
-			return r, uniqueErr(err, "this departure already has a heating decision")
+			return r, uniqueErr(err, "this departure already has a climate decision")
 		}
 		r.ID, err = res.LastInsertId()
 		return r, err
 	}
-	res, err := s.q.Exec(`UPDATE heating_runs SET depart_at = ?, data = ? WHERE id = ?`, fmtTime(r.DepartAt), string(data), r.ID)
+	res, err := s.q.Exec(`UPDATE climate_runs SET depart_at = ?, data = ? WHERE id = ?`, fmtTime(r.DepartAt), string(data), r.ID)
 	if err != nil {
 		return r, err
 	}
 	return r, expectRow(res)
 }
 
-// HeatingRunByKey returns the heating decision with a key, or nil.
-func (s *Store) HeatingRunByKey(key string) (*model.HeatingRun, error) {
-	list, err := s.heatingRuns(`WHERE key = ?`, key)
+// ClimateRunByKey returns the climate decision with a key, or nil.
+func (s *Store) ClimateRunByKey(key string) (*model.ClimateRun, error) {
+	list, err := s.climateRuns(`WHERE key = ?`, key)
 	if err != nil || len(list) == 0 {
 		return nil, err
 	}
 	return &list[0], nil
 }
 
-// RecentHeatingRuns lists the latest heating decisions, newest departure
+// RecentClimateRuns lists the latest climate decisions, newest departure
 // first.
-func (s *Store) RecentHeatingRuns(limit int) ([]model.HeatingRun, error) {
-	return s.heatingRuns(`ORDER BY depart_at DESC, id DESC LIMIT ?`, limit)
+func (s *Store) RecentClimateRuns(limit int) ([]model.ClimateRun, error) {
+	return s.climateRuns(`ORDER BY depart_at DESC, id DESC LIMIT ?`, limit)
 }
 
-// AskedHeatingRuns lists the decisions still waiting for an answer.
-func (s *Store) AskedHeatingRuns() ([]model.HeatingRun, error) {
-	list, err := s.heatingRuns(`WHERE json_extract(data, '$.outcome') = ? ORDER BY id`, model.HeatAsked)
-	return list, err
+// AskedClimateRuns lists the decisions still waiting for an answer.
+func (s *Store) AskedClimateRuns() ([]model.ClimateRun, error) {
+	return s.climateRuns(`WHERE json_extract(data, '$.outcome') = ? ORDER BY id`, model.ClimateAsked)
 }
 
-func (s *Store) heatingRuns(where string, args ...any) ([]model.HeatingRun, error) {
-	rows, err := s.q.Query(`SELECT id, data FROM heating_runs `+where, args...)
+func (s *Store) climateRuns(where string, args ...any) ([]model.ClimateRun, error) {
+	rows, err := s.q.Query(`SELECT id, data FROM climate_runs `+where, args...)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	out := []model.HeatingRun{}
+	out := []model.ClimateRun{}
 	for rows.Next() {
 		var id int64
 		var data string
 		if err := rows.Scan(&id, &data); err != nil {
 			return nil, err
 		}
-		var r model.HeatingRun
+		var r model.ClimateRun
 		if err := json.Unmarshal([]byte(data), &r); err != nil {
-			return nil, fmt.Errorf("decode heating run %d: %w", id, err)
+			return nil, fmt.Errorf("decode climate run %d: %w", id, err)
 		}
 		r.ID = id
 		out = append(out, r)

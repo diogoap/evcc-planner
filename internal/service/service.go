@@ -73,8 +73,9 @@ type Service struct {
 	notifyMu   sync.Mutex
 	notifyPrev *notifyState
 
-	// heatMu serializes car heating's check and its Heat now button.
-	heatMu sync.Mutex
+	// climateMu serializes car climate's check and its Heat now and Cool
+	// now buttons.
+	climateMu sync.Mutex
 
 	mu         sync.RWMutex
 	evccState  *evcc.State
@@ -85,7 +86,7 @@ type Service struct {
 	haErr      error
 	haOKAt     time.Time
 	carLoc     *LocationView  // from the optional car location sensor
-	carClimate *ClimateStatus // car heating's climate entity, for the Overview
+	carClimate *ClimateStatus // car climate's entity, for the Overview
 	consNote   consumptionNote
 	listenErr  error // the notification button listener
 	listenOK   bool

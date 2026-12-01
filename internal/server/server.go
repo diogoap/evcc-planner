@@ -101,9 +101,9 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/ai/preview", s.previewAI)
 	mux.HandleFunc("GET /api/settings/notifications", s.getNotificationSettings)
 	mux.HandleFunc("PUT /api/settings/notifications", s.putNotificationSettings)
-	mux.HandleFunc("GET /api/settings/heating", s.getHeatingSettings)
-	mux.HandleFunc("PUT /api/settings/heating", s.putHeatingSettings)
-	mux.HandleFunc("GET /api/heating", s.heating)
+	mux.HandleFunc("GET /api/settings/climate", s.getClimateSettings)
+	mux.HandleFunc("PUT /api/settings/climate", s.putClimateSettings)
+	mux.HandleFunc("GET /api/climate", s.climate)
 	mux.HandleFunc("GET /api/notifications", s.notifications)
 	mux.HandleFunc("GET /api/notifications/phones", s.phones)
 	mux.HandleFunc("GET /api/notifications/copy", s.notificationCopy)
@@ -661,8 +661,8 @@ func (s *Server) putNotificationSettings(w http.ResponseWriter, r *http.Request)
 	writeJSON(w, http.StatusOK, saved)
 }
 
-func (s *Server) getHeatingSettings(w http.ResponseWriter, r *http.Request) {
-	v, err := s.Svc.HeatingSettings()
+func (s *Server) getClimateSettings(w http.ResponseWriter, r *http.Request) {
+	v, err := s.Svc.ClimateSettings()
 	if err != nil {
 		s.fail(w, err)
 		return
@@ -670,10 +670,10 @@ func (s *Server) getHeatingSettings(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, v)
 }
 
-// putHeatingSettings decodes onto the saved settings, so a page loaded
+// putClimateSettings decodes onto the saved settings, so a page loaded
 // before a new setting existed can still save.
-func (s *Server) putHeatingSettings(w http.ResponseWriter, r *http.Request) {
-	v, err := s.Svc.HeatingSettings()
+func (s *Server) putClimateSettings(w http.ResponseWriter, r *http.Request) {
+	v, err := s.Svc.ClimateSettings()
 	if err != nil {
 		s.fail(w, err)
 		return
@@ -682,7 +682,7 @@ func (s *Server) putHeatingSettings(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
-	saved, err := s.Svc.SaveHeatingSettings(r.Context(), v)
+	saved, err := s.Svc.SaveClimateSettings(r.Context(), v)
 	if err != nil {
 		s.fail(w, err)
 		return
@@ -690,9 +690,9 @@ func (s *Server) putHeatingSettings(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, saved)
 }
 
-// heating is car heating's live view: the sensors now and recent decisions.
-func (s *Server) heating(w http.ResponseWriter, r *http.Request) {
-	v, err := s.Svc.Heating(r.Context())
+// climate is car climate's live view: the sensors now and recent decisions.
+func (s *Server) climate(w http.ResponseWriter, r *http.Request) {
+	v, err := s.Svc.Climate(r.Context())
 	if err != nil {
 		s.fail(w, err)
 		return
@@ -701,7 +701,7 @@ func (s *Server) heating(w http.ResponseWriter, r *http.Request) {
 }
 
 // demoClimate sets the demo outside temperature (or makes it unavailable)
-// and can turn the demo car's climate off, then checks car heating as its
+// and can turn the demo car's climate off, then checks car climate as its
 // job would.
 func (s *Server) demoClimate(w http.ResponseWriter, r *http.Request) {
 	var in struct {
@@ -725,10 +725,10 @@ func (s *Server) demoClimate(w http.ResponseWriter, r *http.Request) {
 	if in.ClimateOff {
 		s.Climate.SetState("off")
 	}
-	if err := s.Svc.CheckHeating(r.Context()); err != nil {
-		s.Log.Warn("car heating check failed", "err", err)
+	if err := s.Svc.CheckClimate(r.Context()); err != nil {
+		s.Log.Warn("car climate check failed", "err", err)
 	}
-	s.heating(w, r)
+	s.climate(w, r)
 }
 
 func (s *Server) notifications(w http.ResponseWriter, r *http.Request) {

@@ -96,6 +96,15 @@ func TestParseClimate(t *testing.T) {
 	if _, ok := (Climate{Modes: []string{"cool", "off"}}).HeatMode(); ok {
 		t.Error("a climate that only cools has no heat mode")
 	}
+	if mode, _ := (Climate{Modes: []string{"auto", "heat_cool", "cool", "off"}}).CoolMode(); mode != "cool" {
+		t.Errorf("cool preferred, got %q", mode)
+	}
+	if mode, _ := (Climate{Modes: []string{"auto", "heat_cool", "off"}}).CoolMode(); mode != "heat_cool" {
+		t.Errorf("heat_cool before auto, got %q", mode)
+	}
+	if _, ok := (Climate{Modes: []string{"heat", "off"}}).CoolMode(); ok {
+		t.Error("a climate that only heats has no cool mode")
+	}
 	e.State = "heat_cool"
 	if c, _ := ParseClimate(e); !c.On() {
 		t.Error("heat_cool is on")
@@ -161,9 +170,16 @@ func TestClimateStub(t *testing.T) {
 	if calls := s.Take(); len(calls) != 1 || calls[0] != (ClimateCall{Entity: StubClimateEntity, Temp: 20, Mode: "heat_cool"}) {
 		t.Errorf("calls = %+v", calls)
 	}
+	// The parked car is as warm as it is outside (2 °C): heat_cool heats.
 	if e, _ := s.State(ctx, StubClimateEntity); e.State != "heat_cool" || e.Attributes["temperature"] != 20.0 ||
-		e.Attributes["hvac_action"] != "heating" {
+		e.Attributes["hvac_action"] != "heating" || e.Attributes["current_temperature"] != 2.0 {
 		t.Errorf("after turning on = %+v", e)
+	}
+	// On a hot day it cools toward the same target.
+	hot := 29.0
+	s.SetOutside(&hot, time.Time{})
+	if e, _ := s.State(ctx, StubClimateEntity); e.Attributes["hvac_action"] != "cooling" || e.Attributes["current_temperature"] != 29.0 {
+		t.Errorf("heat_cool on a hot day = %+v", e)
 	}
 	s.SetState("cool")
 	if e, _ := s.State(ctx, StubClimateEntity); e.Attributes["hvac_action"] != "cooling" {
@@ -173,6 +189,9 @@ func TestClimateStub(t *testing.T) {
 	s.SetOutside(nil, time.Time{})
 	if o, _ := s.State(ctx, StubOutsideEntity); o.State != "unavailable" {
 		t.Errorf("outside unset = %+v", o)
+	}
+	if e, _ := s.State(ctx, StubClimateEntity); e.Attributes["current_temperature"] != 10.0 {
+		t.Errorf("inside without an outside reading = %+v", e)
 	}
 	s.SetFail(errors.New("down"))
 	if _, err := s.State(ctx, StubClimateEntity); err == nil {

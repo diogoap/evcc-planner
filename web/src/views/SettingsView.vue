@@ -18,7 +18,7 @@ import ConnectionSettingsForm from '../components/ConnectionSettingsForm.vue'
 import ConsumptionSetting from '../components/ConsumptionSetting.vue'
 import ErrorBanner from '../components/ErrorBanner.vue'
 import ForecastDetails from '../components/ForecastDetails.vue'
-import HeatingSettingsForm from '../components/HeatingSettingsForm.vue'
+import ClimateSettingsForm from '../components/ClimateSettingsForm.vue'
 import NotificationSettingsForm from '../components/NotificationSettingsForm.vue'
 import PageSkeleton from '../components/PageSkeleton.vue'
 import SaveBar from '../components/SaveBar.vue'
@@ -35,7 +35,7 @@ const tabs: [Tab, string][] = [
   ['advice', 'Advice'],
   ['places', 'Places'],
   ['notifications', 'Notifications'],
-  // The car's climate: heating before departures (cooling later).
+  // The car's climate: heating and cooling before departures.
   ['climate', 'Climate'],
   ['connections', 'Connections'],
 ]
@@ -642,7 +642,7 @@ async function applyDemo() {
 
     <NotificationSettingsForm v-if="tab === 'notifications'" @dirty="(d) => (childDirty = d)" />
 
-    <HeatingSettingsForm v-if="tab === 'climate'" @dirty="(d) => (childDirty = d)" />
+    <ClimateSettingsForm v-if="tab === 'climate'" @dirty="(d) => (childDirty = d)" />
 
     <div v-if="tab === 'connections'" class="stack">
       <section class="card">

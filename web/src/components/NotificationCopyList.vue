@@ -13,6 +13,7 @@ const verbTitles: Record<NotificationVerb, string> = {
   count: 'Count it',
   notrip: 'Not a trip',
   heat: 'Heat now',
+  cool: 'Cool now',
 }
 
 function buttons(c: NotificationCopy) {

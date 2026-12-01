@@ -210,7 +210,7 @@ EVCC only reads the car's state of charge (SoC) while it is plugged in. If
 Home Assistant has the car (for example through the car maker's integration),
 the planner reads the SoC from it too, so it stays current while the car is
 unplugged. It only reads, through Home Assistant's REST API, except for
-[car heating](#car-heating-optional), which turns the chosen climate entity on.
+[car climate](#car-climate-optional), which turns the chosen climate entity on.
 
 1. In Home Assistant, create a long-lived access token: your profile (bottom
    left) → **Security** → **Long-lived access tokens** → **Create token**.
@@ -248,7 +248,7 @@ Connections) and keeps each source's last reading. Settings → Connections show
 latest one or the error. Wrong tokens are refused with 401; if Home
 Assistant bans IPs after failed logins (`ip_ban_enabled`), fix the token
 quickly or the planner's address gets banned. Calls to Home Assistant are on
-your network and are not in the activity log (car heating records what it
+your network and are not in the activity log (car climate records what it
 turns on itself).
 
 ### Phone notifications (optional)
@@ -276,32 +276,35 @@ every button press is in the activity log. The rules for each message, quiet
 hours (23:00–07:00 by default), and snoozing are in
 [AUTOMATION.md](AUTOMATION.md).
 
-### Car heating (optional)
+### Car climate (optional)
 
-Before a trip that leaves from home, when it is cold outside, the planner can
-turn on the car's climate in Home Assistant, with the same `HA_TOKEN`. In
-**Settings → Climate**:
+Before a trip that leaves from home, the planner can turn on the car's climate
+in Home Assistant, with the same `HA_TOKEN`: to heat when it is cold outside,
+or to cool when it is hot. In **Settings → Climate**:
 
 1. Choose the car's climate entity, e.g. `climate.car_climate` (the field
    suggests Home Assistant's climate entities), and an outside temperature
    sensor, e.g. `sensor.outside_temperature` (it suggests temperature
-   sensors). Without a recent outside reading, the weather forecast's lowest
-   temperature for the day is used.
-2. Set when to heat (below 3 °C, 15 minutes before the departure, to 20 °C by
+   sensors). Both are shared by heating and cooling, and needed for either.
+   Without an outside reading from the last 2 hours, a departure is skipped.
+2. Under **Heating** and **Cooling**, set when each turns on (heat below 3 °C
+   to 20 °C, cool above 25 °C to 21 °C, 15 minutes before the departure, by
    default) and whether to ask on the phone first, while plugged in and while
    unplugged. Asking needs phone notifications (above), with an administrator
-   token for the **Heat now** button. A **Car heating on** message each time
-   it turns on can be switched off under Settings → Notifications.
-3. Turn it on and save. The tab shows what the sensors read now and what it
-   would send. Once the climate entity is chosen, the Overview's car card
-   shows a badge with its state (Off, Heating, Cooling).
+   token for the **Heat now** and **Cool now** buttons. The **Car heating on**
+   and **Car cooling on** messages each time it turns on can be switched off
+   under Settings → Notifications.
+3. Turn heating, cooling, or both on and save. The tab shows what the sensors
+   read now and what it would send. Once the climate entity is chosen, the
+   Overview's car card shows a badge with its state (Off, Heating, Cooling).
 
-It calls `climate.set_temperature` and then `climate.set_hvac_mode` (heat,
-else heat_cool, else auto) on that entity only, once per departure, and never
-turns it off: the car's own timer does. Each turn-on is in the activity log.
+It calls `climate.set_temperature` and then `climate.set_hvac_mode` on that
+entity only (to heat: heat, else heat_cool, else auto; to cool: cool, else
+heat_cool, else auto), once per departure for each, and never turns it off:
+the car's own timer does. Each turn-on is in the activity log.
 `make test-live` lists climate entities and temperature sensors with what it
 would send, without turning anything on. The rules are in
-[AUTOMATION.md](AUTOMATION.md#car-heating).
+[AUTOMATION.md](AUTOMATION.md#car-climate).
 
 ## Install on your phone
 

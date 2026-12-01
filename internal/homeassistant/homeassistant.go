@@ -2,8 +2,9 @@
 // Assistant's REST API, which has it even while the car is unplugged (EVCC
 // only reads it while plugged in), and sends phone notifications through
 // the Companion app, receiving their button presses over the websocket API.
-// For car heating it reads an outside temperature sensor and turns the
-// car's climate entity on (climate.set_temperature and set_hvac_mode). It
+// For car climate it reads an outside temperature sensor and turns the
+// car's climate entity on to heat or cool (climate.set_temperature and
+// set_hvac_mode). It
 // changes nothing else in Home Assistant. Stubs with the same contracts
 // serve demo mode.
 package homeassistant

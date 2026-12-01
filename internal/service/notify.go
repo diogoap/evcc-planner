@@ -32,7 +32,7 @@ var notificationLabels = map[string]string{
 	"solar": "solar reminders", "extra": "charge extra reminders", "arrival": "back home reminders",
 	"arrivalInQuiet": "back home reminders in quiet hours", "prices": "plan changes after new prices",
 	"evening": "evening reminder", "eveningAt": "evening reminder time", "planSent": "plans sent",
-	"extraPlan": "extra plans created", "heatingOn": "car heating on",
+	"extraPlan": "extra plans created", "heatingOn": "car heating on", "coolingOn": "car cooling on",
 }
 
 // SaveNotificationSettings validates and stores the notification settings.
@@ -177,6 +177,8 @@ func verbTitle(verb string, settings model.NotificationSettings) string {
 		return "Not a trip"
 	case model.VerbHeat:
 		return "Heat now"
+	case model.VerbCool:
+		return "Cool now"
 	}
 	return verb
 }
@@ -195,6 +197,7 @@ var notifyEmoji = map[string]string{
 	model.NotifyQuestion: "❓", model.NotifyReady: "✅", model.NotifySolar: "☀️", model.NotifyExtra: "🔋",
 	model.NotifyExtraPlan: "🔌", model.NotifyArrived: "🏠", model.NotifyPrices: "💶", model.NotifyInfo: "⏭️",
 	model.NotifyEvening: "🌙", model.NotifyPlanSent: "📤", model.NotifyHeatAsk: "❄️", model.NotifyHeatOn: "🔥",
+	model.NotifyCoolAsk: "🌡️", model.NotifyCoolOn: "🧊",
 	model.NotifyNoRoute: "🗺️",
 }
 
@@ -202,6 +205,7 @@ var notifyEmoji = map[string]string{
 // which trip plan mode is on.
 var unlabelled = map[string]bool{
 	model.NotifyTest: true, model.NotifyQuestion: true, model.NotifyHeatAsk: true, model.NotifyHeatOn: true,
+	model.NotifyCoolAsk: true, model.NotifyCoolOn: true,
 	model.NotifyNoRoute: true,
 }
 
@@ -460,11 +464,8 @@ func (s *Service) HandleAction(ctx context.Context, action string) error {
 			return s.confirmSkip(ctx, n, settings)
 		}
 		return nil
-	case model.VerbHeat:
-		if n.Kind != model.NotifyHeatAsk || n.Subject == "" {
-			return invalid("this notification doesn't turn on the car heating")
-		}
-		return s.heatNow(ctx, n, settings, title)
+	case model.VerbHeat, model.VerbCool:
+		return s.climateNow(ctx, n, settings, title)
 	}
 	return invalid("unknown button %q", verb)
 }

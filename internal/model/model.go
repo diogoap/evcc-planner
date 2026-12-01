@@ -679,9 +679,10 @@ type NotificationSettings struct {
 	// PlanSent says when the planner sends EVCC a plan for a departure by
 	// itself (On plug-in, Automatic, and AI mode), once per departure.
 	PlanSent bool `json:"planSent"`
-	// HeatingOn says when car heating turns the car's climate on, by itself
-	// or after Heat now.
+	// HeatingOn and CoolingOn say when car climate turns the car's climate
+	// on to heat or to cool, by itself or after Heat now or Cool now.
 	HeatingOn bool `json:"heatingOn"`
+	CoolingOn bool `json:"coolingOn"`
 }
 
 // DefaultNotificationSettings are off, with the reminder rules ready.
@@ -690,6 +691,7 @@ func DefaultNotificationSettings() NotificationSettings {
 		Phones: []string{}, Early: true, EarlyLeadMin: 30, UrgentLeadMin: 30, QuietFrom: "23:00", QuietTo: "07:00",
 		UrgentInQuiet: true, SnoozeMin: 30, Problems: true, Questions: true, Solar: true, Extra: true, Arrival: true,
 		ArrivalInQuiet: true, Prices: true, EveningAt: "19:30", PlanSent: true, ExtraPlan: true, HeatingOn: true,
+		CoolingOn: true,
 	}
 }
 
@@ -755,82 +757,149 @@ func (n NotificationSettings) Validate() error {
 	return nil
 }
 
-// HeatingSettings control car heating: before a departure from home, when
-// it is colder outside than BelowC, the car's climate is turned on LeadMin
-// minutes ahead, to TargetC, automatically or after a confirmation on the
-// phone (AskPlugged, AskUnplugged).
-type HeatingSettings struct {
-	Enabled bool    `json:"enabled"`
-	BelowC  float64 `json:"belowC"`
-	LeadMin int     `json:"leadMin"`
+// ClimateSettings control car climate: before a departure from home, the
+// car's climate is turned on to heat when it is colder outside than BelowC,
+// or to cool when it is warmer than AboveC, a set time ahead, to a target,
+// by itself or after a confirmation on the phone. Heating and cooling share
+// the climate entity and the outside sensor; the rest is set for each.
+type ClimateSettings struct {
 	// ClimateEntity is the car's Home Assistant climate entity;
-	// OutsideEntity an outside temperature sensor (optional: without one,
-	// the weather forecast's lowest temperature for the day is used).
-	ClimateEntity string  `json:"climateEntity"`
-	OutsideEntity string  `json:"outsideEntity"`
-	TargetC       float64 `json:"targetC"`
+	// OutsideEntity the outside temperature sensor both compare with.
+	ClimateEntity string `json:"climateEntity"`
+	OutsideEntity string `json:"outsideEntity"`
+
+	HeatEnabled bool    `json:"heatEnabled"`
+	BelowC      float64 `json:"belowC"`
+	HeatLeadMin int     `json:"heatLeadMin"`
+	HeatTargetC float64 `json:"heatTargetC"`
 	// Ask first on the phone while the car is plugged in, and while it is
 	// unplugged (also when EVCC's data is too old to tell).
-	AskPlugged   bool `json:"askPlugged"`
-	AskUnplugged bool `json:"askUnplugged"`
+	HeatAskPlugged   bool `json:"heatAskPlugged"`
+	HeatAskUnplugged bool `json:"heatAskUnplugged"`
+
+	CoolEnabled      bool    `json:"coolEnabled"`
+	AboveC           float64 `json:"aboveC"`
+	CoolLeadMin      int     `json:"coolLeadMin"`
+	CoolTargetC      float64 `json:"coolTargetC"`
+	CoolAskPlugged   bool    `json:"coolAskPlugged"`
+	CoolAskUnplugged bool    `json:"coolAskUnplugged"`
 }
 
-// DefaultHeatingSettings: off; below 3 °C, 15 minutes ahead, to 20 °C,
-// asking first while unplugged.
-func DefaultHeatingSettings() HeatingSettings {
-	return HeatingSettings{BelowC: 3, LeadMin: 15, TargetC: 20, AskUnplugged: true}
+// Car climate modes.
+const (
+	ClimateHeat = "heat"
+	ClimateCool = "cool"
+)
+
+// DefaultClimateSettings: both off; heat below 3 °C to 20 °C and cool above
+// 25 °C to 21 °C, 15 minutes ahead, asking first while unplugged.
+func DefaultClimateSettings() ClimateSettings {
+	return ClimateSettings{
+		BelowC: 3, HeatLeadMin: 15, HeatTargetC: 20, HeatAskUnplugged: true,
+		AboveC: 25, CoolLeadMin: 15, CoolTargetC: 21, CoolAskUnplugged: true,
+	}
+}
+
+// Enabled reports whether a mode is on.
+func (c ClimateSettings) Enabled(mode string) bool {
+	if mode == ClimateCool {
+		return c.CoolEnabled
+	}
+	return c.HeatEnabled
+}
+
+// LeadMin is how many minutes before a departure a mode decides.
+func (c ClimateSettings) LeadMin(mode string) int {
+	if mode == ClimateCool {
+		return c.CoolLeadMin
+	}
+	return c.HeatLeadMin
+}
+
+// TargetC is the temperature a mode sets.
+func (c ClimateSettings) TargetC(mode string) float64 {
+	if mode == ClimateCool {
+		return c.CoolTargetC
+	}
+	return c.HeatTargetC
+}
+
+// Asks reports whether a mode asks on the phone first, by whether the car
+// is plugged in (nil, unknown, counts as unplugged).
+func (c ClimateSettings) Asks(mode string, plugged *bool) bool {
+	in := plugged != nil && *plugged
+	switch {
+	case mode == ClimateCool && in:
+		return c.CoolAskPlugged
+	case mode == ClimateCool:
+		return c.CoolAskUnplugged
+	case in:
+		return c.HeatAskPlugged
+	}
+	return c.HeatAskUnplugged
 }
 
 // Validate reports the first invalid field.
-func (h HeatingSettings) Validate() error {
+func (c ClimateSettings) Validate() error {
 	switch {
-	case h.BelowC < -20 || h.BelowC > 15:
+	case c.BelowC < -20 || c.BelowC > 15:
 		return fmt.Errorf("heat below must be between -20 and 15 °C")
-	case h.LeadMin < 5 || h.LeadMin > 60:
-		return fmt.Errorf("minutes before departure must be between 5 and 60")
-	case h.TargetC < 10 || h.TargetC > 30:
-		return fmt.Errorf("the target temperature must be between 10 and 30 °C")
-	case h.ClimateEntity != "" && (!entityRe.MatchString(h.ClimateEntity) || !strings.HasPrefix(h.ClimateEntity, "climate.")):
+	case c.HeatLeadMin < 5 || c.HeatLeadMin > 60:
+		return fmt.Errorf("heating's minutes before departure must be between 5 and 60")
+	case c.HeatTargetC < 10 || c.HeatTargetC > 30:
+		return fmt.Errorf("heating's target temperature must be between 10 and 30 °C")
+	case c.AboveC < 18 || c.AboveC > 40:
+		return fmt.Errorf("cool above must be between 18 and 40 °C")
+	case c.CoolLeadMin < 5 || c.CoolLeadMin > 60:
+		return fmt.Errorf("cooling's minutes before departure must be between 5 and 60")
+	case c.CoolTargetC < 10 || c.CoolTargetC > 30:
+		return fmt.Errorf("cooling's target temperature must be between 10 and 30 °C")
+	case c.ClimateEntity != "" && (!entityRe.MatchString(c.ClimateEntity) || !strings.HasPrefix(c.ClimateEntity, "climate.")):
 		return fmt.Errorf("the car's climate must be a climate entity, e.g. climate.car_climate")
-	case h.OutsideEntity != "" && (!entityRe.MatchString(h.OutsideEntity) || !strings.HasPrefix(h.OutsideEntity, "sensor.")):
+	case c.OutsideEntity != "" && (!entityRe.MatchString(c.OutsideEntity) || !strings.HasPrefix(c.OutsideEntity, "sensor.")):
 		return fmt.Errorf("the outside temperature must be a sensor, e.g. sensor.outside_temperature")
-	case h.Enabled && h.ClimateEntity == "":
-		return fmt.Errorf("choose the car's climate entity to turn car heating on")
+	case (c.HeatEnabled || c.CoolEnabled) && c.ClimateEntity == "":
+		return fmt.Errorf("choose the car's climate entity to turn car heating or cooling on")
+	case (c.HeatEnabled || c.CoolEnabled) && c.OutsideEntity == "":
+		return fmt.Errorf("choose the outside temperature sensor to turn car heating or cooling on")
 	}
 	return nil
 }
 
-// Car heating outcomes for a departure.
+// Car climate outcomes for a departure, for each mode.
 const (
-	HeatHeated    = "heated"    // turned on automatically
-	HeatAsked     = "asked"     // asked on the phone; waiting for Heat now
-	HeatConfirmed = "confirmed" // turned on after Heat now
-	HeatNoAnswer  = "no_answer" // no answer within the time to answer
-	HeatWarm      = "warm"      // not cold enough
-	HeatSkipped   = "skipped"   // not done (Reason says why)
-	HeatFailed    = "failed"    // turning on failed (Reason says why)
+	ClimateOn        = "on"         // turned on by itself
+	ClimateAsked     = "asked"      // asked on the phone; waiting for Heat now or Cool now
+	ClimateConfirmed = "confirmed"  // turned on after Heat now or Cool now
+	ClimateNoAnswer  = "no_answer"  // no answer within the time to answer
+	ClimateNotNeeded = "not_needed" // not cold (or warm) enough
+	ClimateSkipped   = "skipped"    // not done (Reason says why)
+	ClimateFailed    = "failed"     // turning on failed (Reason says why)
 )
 
-// HeatingRun is car heating's decision for one departure, made once.
-type HeatingRun struct {
+// ClimateRun is car climate's decision for one departure and one mode,
+// made once.
+type ClimateRun struct {
 	ID        int64     `json:"id"`
-	Key       string    `json:"key"` // "heat:" + the trip key, unique
+	Key       string    `json:"key"`  // mode + ":" + the trip key, unique
+	Mode      string    `json:"mode"` // heat or cool
 	TripKey   string    `json:"tripKey"`
 	Title     string    `json:"title"`
 	DepartAt  time.Time `json:"departAt"`
 	DecidedAt time.Time `json:"decidedAt"`
 	Outcome   string    `json:"outcome"`
 	Reason    string    `json:"reason,omitempty"`
-	// The outside temperature it decided on, and where it came from:
-	// "sensor" or "forecast" (the day's lowest).
-	OutsideC      *float64   `json:"outsideC,omitempty"`
-	OutsideSource string     `json:"outsideSource,omitempty"`
-	BelowC        float64    `json:"belowC"`
-	Plugged       *bool      `json:"plugged,omitempty"` // nil: unknown (EVCC's data too old)
-	TargetC       float64    `json:"targetC,omitempty"`
-	HVACMode      string     `json:"hvacMode,omitempty"`
-	HeatedAt      *time.Time `json:"heatedAt,omitempty"`
-	// NotificationID is the question (asked) or the message (heated).
+	// The outside sensor's reading it decided on.
+	OutsideC *float64 `json:"outsideC,omitempty"`
+	// The threshold it compared with: BelowC for heating, AboveC for
+	// cooling.
+	BelowC   *float64   `json:"belowC,omitempty"`
+	AboveC   *float64   `json:"aboveC,omitempty"`
+	Plugged  *bool      `json:"plugged,omitempty"` // nil: unknown (EVCC's data too old)
+	TargetC  float64    `json:"targetC,omitempty"`
+	HVACMode string     `json:"hvacMode,omitempty"`
+	OnAt     *time.Time `json:"onAt,omitempty"`
+	// NotificationID is the question (asked) or the message (on).
 	NotificationID int64 `json:"notificationId,omitempty"`
 	// Tries counts failed attempts to turn it on; Retry is set while a
 	// failed one is tried again.
@@ -840,7 +909,7 @@ type HeatingRun struct {
 
 // Final reports whether the decision stands: no question waiting and no
 // attempt to try again.
-func (r HeatingRun) Final() bool { return r.Outcome != HeatAsked && !r.Retry }
+func (r ClimateRun) Final() bool { return r.Outcome != ClimateAsked && !r.Retry }
 
 // DayStats are one local day's figures, kept indefinitely for history:
 // EVCC's published prices (EUR/kWh incl. VAT; PriceHours is how much of the
@@ -883,8 +952,10 @@ const (
 	NotifyEvening   = "evening"    // charging is planned tonight: an extra reminder in the evening
 	NotifyPlanSent  = "plan_sent"  // a trip plan was sent to EVCC automatically, once per departure
 	NotifyInfo      = "info"       // a follow-up, e.g. after Skip trip
-	NotifyHeatAsk   = "heat_ask"   // car heating: heat the car before the departure? (Heat now)
-	NotifyHeatOn    = "heat_on"    // car heating was turned on automatically
+	NotifyHeatAsk   = "heat_ask"   // car climate: heat the car before the departure? (Heat now)
+	NotifyHeatOn    = "heat_on"    // car climate turned the heating on
+	NotifyCoolAsk   = "cool_ask"   // car climate: cool the car before the departure? (Cool now)
+	NotifyCoolOn    = "cool_on"    // car climate turned the cooling on
 
 	NotifyPending  = "pending" // a message about a plan, sent at the end of the check (only the highest)
 	NotifySent     = "sent"
@@ -899,6 +970,7 @@ const (
 	VerbCount  = "count"
 	VerbNoTrip = "notrip"
 	VerbHeat   = "heat" // turn the car heating on now
+	VerbCool   = "cool" // turn the car cooling on now
 )
 
 // Notification is a message to the phones, kept to avoid duplicates, to

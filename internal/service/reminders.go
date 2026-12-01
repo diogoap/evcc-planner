@@ -189,13 +189,13 @@ func (r *reminders) allowed(urgent bool) bool {
 }
 
 // allowedNow is allowed for a notification sent before: a back-home
-// reminder follows its own quiet-hours setting, and car heating's messages
+// reminder follows its own quiet-hours setting, and car climate's messages
 // come in quiet hours too (the car is about to leave).
 func (r *reminders) allowedNow(n *model.Notification) bool {
-	switch n.Kind {
-	case model.NotifyArrived:
+	switch {
+	case n.Kind == model.NotifyArrived:
 		return r.arrivalAllowed()
-	case model.NotifyHeatAsk, model.NotifyHeatOn:
+	case climateKind(n.Kind):
 		return true
 	}
 	return r.allowed(n.Urgent)

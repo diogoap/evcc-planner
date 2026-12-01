@@ -30,11 +30,11 @@ func Seed(s *store.Store, now time.Time, loc *time.Location, defaults model.Sett
 	if err := s.SaveNotificationSettings(notify); err != nil {
 		return err
 	}
-	// Car heating is off, with the demo car's climate and outside
-	// temperature chosen.
-	heating := model.DefaultHeatingSettings()
-	heating.ClimateEntity, heating.OutsideEntity = homeassistant.StubClimateEntity, homeassistant.StubOutsideEntity
-	if err := s.SaveHeatingSettings(heating); err != nil {
+	// Car heating and cooling are off, with the demo car's climate and
+	// outside temperature chosen.
+	climate := model.DefaultClimateSettings()
+	climate.ClimateEntity, climate.OutsideEntity = homeassistant.StubClimateEntity, homeassistant.StubOutsideEntity
+	if err := s.SaveClimateSettings(climate); err != nil {
 		return err
 	}
 	for _, p := range []model.Place{

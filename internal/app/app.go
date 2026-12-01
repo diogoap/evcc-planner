@@ -180,7 +180,7 @@ func New(cfg *config.Config, log *slog.Logger) (*App, error) {
 				return err
 			}
 			// The Overview's climate badge follows the reset demo car.
-			if err := svc.CheckHeating(ctx); err != nil {
+			if err := svc.CheckClimate(ctx); err != nil {
 				return err
 			}
 			return svc.RecordHistory(ctx)
@@ -318,8 +318,8 @@ func notifier(cfg *config.Config, cs model.ConnectionSettings, phone *homeassist
 	return c, c, ""
 }
 
-// climateController reads and turns on the car's climate for car heating,
-// or explains why it cannot. The stub is the demo car's climate.
+// climateController reads and turns on the car's climate for car climate
+// (heating and cooling), or explains why it cannot. The stub is the demo car's climate.
 func climateController(cfg *config.Config, cs model.ConnectionSettings, climate *homeassistant.ClimateStub) (
 	homeassistant.ClimateController, string) {
 	ha := cfg.HomeAssistant
@@ -327,7 +327,7 @@ func climateController(cfg *config.Config, cs model.ConnectionSettings, climate 
 		return climate, ""
 	}
 	if ha.Token == "" {
-		return nil, "Set " + ha.TokenEnv + " to turn on the car's heating through Home Assistant"
+		return nil, "Set " + ha.TokenEnv + " to turn on the car's climate through Home Assistant"
 	}
 	return &homeassistant.HTTPClient{BaseURL: cs.HAURL, Token: ha.Token, HTTP: &http.Client{Timeout: cs.HATimeout()}}, ""
 }
@@ -350,9 +350,9 @@ const forecastCheck = 15 * time.Minute
 // historyCheck is how often the day's history checks whether a save is due.
 const historyCheck = time.Minute
 
-// heatingCheck is how often car heating checks whether a departure's time
+// climateCheck is how often car climate checks whether a departure's time
 // has come.
-const heatingCheck = time.Minute
+const climateCheck = time.Minute
 
 // StartJobs runs EVCC polling (restoring temporary EVCC changes, planning
 // when the car is plugged in, and AI mode's runs), Home Assistant SoC polling, calendar
@@ -432,12 +432,12 @@ func (a *App) StartJobs(ctx context.Context) (wait func()) {
 			a.Log.Warn("advice auto-apply failed", "err", err)
 		}
 	})
-	// Car heating decides once its time before a departure has come, and
-	// clears its messages after half an hour; apart from the EVCC check, so
-	// it also works while EVCC is unreachable.
-	a.every(ctx, &wg, "the car heating check", fixed(heatingCheck), func() {
-		if err := a.Service.CheckHeating(jobCtx); err != nil && ctx.Err() == nil {
-			a.Log.Warn("car heating check failed", "err", err)
+	// Car climate decides heating and cooling once their time before a
+	// departure has come, and clears its messages after half an hour; apart
+	// from the EVCC check, so it also works while EVCC is unreachable.
+	a.every(ctx, &wg, "the car climate check", fixed(climateCheck), func() {
+		if err := a.Service.CheckClimate(jobCtx); err != nil && ctx.Err() == nil {
+			a.Log.Warn("car climate check failed", "err", err)
 		}
 	})
 	// Saves only as the day starts and late in the evening (RecordHistory).

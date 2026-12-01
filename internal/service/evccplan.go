@@ -46,11 +46,11 @@ type StatusView struct {
 	// Health lists the connections that need attention (the Overview's
 	// health line).
 	Health []HealthIssue `json:"health"`
-	// Heating is car heating's settings and latest decision; nil while it
-	// is off and nothing was decided recently.
-	Heating *HeatingSummary `json:"heating,omitempty"`
-	// Climate is the car's climate from Home Assistant (car heating's
-	// climate entity); nil without one, or when it can't be read.
+	// ClimateSummary is car climate's settings and latest decisions; nil
+	// while heating and cooling are off and nothing was decided recently.
+	ClimateSummary *ClimateSummary `json:"climateSummary,omitempty"`
+	// Climate is the car's climate from Home Assistant (car climate's
+	// entity); nil without one, or when it can't be read.
 	Climate *ClimateStatus `json:"climate,omitempty"`
 }
 
@@ -109,7 +109,7 @@ type EVCCPlanView struct {
 func (s *Service) Status() StatusView {
 	snap := s.snapshot()
 	v := StatusView{Mode: s.Cfg.EVCC.Mode, PriceSlots: []evcc.Rate{}, Solar: []SolarView{}, Health: s.health(),
-		Heating: s.heatingSummary()}
+		ClimateSummary: s.climateSummary()}
 	s.mu.RLock()
 	v.Location, v.Climate = s.carLoc, s.carClimate
 	s.mu.RUnlock()
