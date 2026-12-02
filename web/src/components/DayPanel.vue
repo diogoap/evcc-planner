@@ -315,13 +315,12 @@ function onTouchEnd(e: TouchEvent) {
   color: var(--muted);
 }
 
+/* Section headings, like the cards' titles. */
 .dp-section {
   margin: 0 0 var(--space-2);
-  font-size: var(--text-xs);
-  font-weight: var(--weight-bold);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--muted);
+  font-size: var(--text-base);
+  font-weight: var(--weight-semibold);
+  letter-spacing: -0.01em;
 }
 
 section {

@@ -74,7 +74,7 @@ test('dialogs open as sheets from the bottom on phones and lock the page', async
   await page.getByRole('button', { name: 'Add trip', exact: true }).click()
   const dialog = page.getByRole('dialog', { name: 'Add trip' })
   await expect(dialog).toBeVisible()
-  await dialog.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)))
+  await dialog.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished.catch(() => undefined))))
   await expect(page.locator('html')).toHaveClass(/modal-open/)
 
   const box = (await dialog.boundingBox())!

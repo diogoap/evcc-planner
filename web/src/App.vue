@@ -91,7 +91,7 @@ function reload() {
             class="small num"
             :class="state.error ? 'text-warn' : 'muted'"
             data-testid="updated"
-            ><AppIcon v-if="state.error" name="warning" />
+            ><AppIcon v-if="state.error" name="warning" /><span v-else class="live-dot" aria-hidden="true" />
             <span class="updated-label">{{ state.error ? 'Not updated ' : 'Updated ' }}</span
             >{{ clock(state.plan.now) }}</span
           >

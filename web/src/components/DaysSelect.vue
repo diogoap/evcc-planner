@@ -5,15 +5,7 @@ import { dayChoices, shownDays } from '../layout'
 </script>
 
 <template>
-  <select v-model.number="shownDays" class="days-select" aria-label="Days shown" data-testid="days-shown">
+  <select v-model.number="shownDays" class="select-pill" aria-label="Days shown" data-testid="days-shown">
     <option v-for="n in dayChoices" :key="n" :value="n">{{ n }} days</option>
   </select>
 </template>
-
-<style scoped>
-.days-select {
-  width: auto;
-  padding: var(--space-1) var(--space-2);
-  font-size: var(--text-sm);
-}
-</style>

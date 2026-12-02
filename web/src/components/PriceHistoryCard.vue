@@ -48,11 +48,11 @@ const legend: { key: HistorySeries; label: string }[] = [
   <section class="card" aria-labelledby="history-title" data-testid="history-card">
     <div class="history-head">
       <div id="history-title" class="card-title m-0">
-        Price history <span class="normal-case">incl. VAT</span>
+        Price history <span class="title-note">incl. VAT</span>
       </div>
       <select
         v-model="historyChoice.period"
-        class="period-select"
+        class="select-pill"
         aria-label="Period shown"
         data-testid="history-period"
       >
@@ -102,12 +102,6 @@ const legend: { key: HistorySeries; label: string }[] = [
   justify-content: space-between;
   gap: var(--space-2);
   margin-bottom: var(--space-2);
-}
-
-.period-select {
-  width: auto;
-  padding: var(--space-1) var(--space-2);
-  font-size: var(--text-sm);
 }
 
 .history-skeleton {

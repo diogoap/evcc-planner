@@ -4,6 +4,7 @@ import type { AuditEvent, Block, Day, Plan, SendOption, SoCView, Status, Trip } 
 import ActivityItem from './ActivityItem.vue'
 import ModalDialog from './ModalDialog.vue'
 import SendPlanButton from './SendPlanButton.vue'
+import SocGauge from './SocGauge.vue'
 import ReadyCard from './ReadyCard.vue'
 import TripRow from './TripRow.vue'
 import WeekStrip from './WeekStrip.vue'
@@ -291,7 +292,8 @@ describe('ReadyCard', () => {
   it('marks a stale SoC as last known with its time and source', () => {
     const evcc = ready(plan({ soc: soc({ stale: true }), now: '2026-11-09T22:00:00Z' }))
     expect(evcc.get('[data-testid=soc-stale]').text()).toBe('Last known, Mon 9 Nov, 18:42, from EVCC')
-    expect(evcc.find('.bar-fill.stale').exists()).toBe(true)
+    expect(evcc.find('.gauge.stale').exists()).toBe(true)
+    expect(ready(plan()).find('.gauge.stale').exists()).toBe(false)
     const ha = ready(
       plan({ soc: soc({ source: 'homeassistant', stale: true }), now: '2026-11-09T23:00:00Z' }),
     )
@@ -302,6 +304,22 @@ describe('ReadyCard', () => {
   it('asks to plug in when the SoC was never read', () => {
     const w = ready(plan({ soc: soc({ known: false, percent: null, observedAt: null, rangeKm: null }) }))
     expect(w.text()).toContain('SoC unknown')
+    expect(w.find('[data-testid=soc]').exists()).toBe(false)
+    expect(w.get('.gauge svg').attributes('aria-label')).toBe(
+      'State of charge unknown; the next departure needs 42%',
+    )
+  })
+
+  it("draws the SoC and the next target on the gauge, in the ready check's colour", () => {
+    const w = ready(plan())
+    expect(w.get('.gauge svg').attributes('aria-label')).toBe(
+      'State of charge 38%; the next departure needs 42%',
+    )
+    expect(w.get('.gauge-need').classes()).toContain('need-bad')
+    expect(w.find('.gauge.charging').exists()).toBe(false)
+    const charging = ready(plan(), { ...status, connected: true, charging: true, chargePowerW: 3680 })
+    expect(charging.find('.gauge.charging').exists()).toBe(true)
+    expect(charging.get('.gauge-need').classes()).toContain('need-ok')
   })
 
   it('warns when no AI plan applies, and only informs beside one in use', () => {
@@ -312,6 +330,41 @@ describe('ReadyCard', () => {
     expect(note(false).classes()).toContain('text-warn')
     expect(note(true).classes()).not.toContain('text-warn')
     expect(note(true).text()).toBe('A note.')
+  })
+})
+
+describe('SocGauge', () => {
+  const gauge = (props: Partial<InstanceType<typeof SocGauge>['$props']>) =>
+    mount(SocGauge, { props: { percent: 38, label: 'SoC', ...props } })
+  // The dash's length along the 270° track (radius 50).
+  const along = (pct: number) => ((2 * Math.PI * 50 * 270) / 360) * (pct / 100)
+
+  it('fills the track up to the SoC, with the part still to charge after it', () => {
+    const w = gauge({ target: 60, tone: 'info' })
+    const fill = w.get('.gauge-fill').attributes('stroke-dasharray')!.split(' ').map(Number)
+    expect(fill[0]).toBeCloseTo(along(38))
+    const need = w.get('.gauge-need')
+    expect(need.classes()).toContain('need-info')
+    expect(Number(need.attributes('stroke-dasharray')!.split(' ')[0])).toBeCloseTo(along(22))
+    expect(Number(need.attributes('stroke-dashoffset'))).toBeCloseTo(-along(38))
+    expect(w.find('.gauge-tick').exists()).toBe(true)
+  })
+
+  it('draws no part to charge when the SoC already covers the target, and only the track while unknown', () => {
+    const covered = gauge({ target: 30 })
+    expect(covered.find('.gauge-need').exists()).toBe(false)
+    expect(covered.find('.gauge-tick').exists()).toBe(true)
+    const unknown = gauge({ percent: null, target: 42 })
+    expect(unknown.find('.gauge-fill').exists()).toBe(false)
+    expect(unknown.find('.gauge-need').exists()).toBe(false)
+    expect(unknown.classes()).toContain('unknown')
+    // An empty battery draws no dot at the start of the track.
+    expect(gauge({ percent: 0 }).find('.gauge-fill').exists()).toBe(false)
+  })
+
+  it('keeps values outside 0–100 on the track', () => {
+    const fill = gauge({ percent: 140 }).get('.gauge-fill').attributes('stroke-dasharray')!
+    expect(Number(fill.split(' ')[0])).toBeCloseTo(along(100))
   })
 })
 

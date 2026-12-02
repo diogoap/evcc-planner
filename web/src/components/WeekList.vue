@@ -213,9 +213,11 @@ const rows = computed(() => {
   background: var(--surface-2);
 }
 
+/* The selected day: a bar in the text colour (green stands for cheap
+   prices and charging). */
 .wl-row[aria-pressed='true'] {
   background: var(--surface-2);
-  box-shadow: inset 3px 0 0 var(--accent-ui);
+  box-shadow: inset 3px 0 0 var(--text);
 }
 
 .wl-row:focus-visible {

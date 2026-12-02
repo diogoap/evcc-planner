@@ -110,7 +110,7 @@ const reference = computed(() => referenceText(props.advice))
 
     <div class="advice-head">
       <span class="advice-icon" :class="`tone-${label.tone}`"><AppIcon :name="label.icon" /></span>
-      <strong class="text-lg" data-testid="advice-label">{{ label.text }}</strong>
+      <strong data-testid="advice-label">{{ label.text }}</strong>
     </div>
     <div v-if="advice.confidence || target || indication || advice.ai" class="row gap-1">
       <span
@@ -295,21 +295,47 @@ const reference = computed(() => referenceText(props.advice))
 .advice-head {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
+  gap: var(--space-3);
 }
 
+.advice-head strong {
+  font-size: var(--text-xl);
+  font-weight: var(--weight-semibold);
+  letter-spacing: -0.01em;
+  line-height: 1.25;
+}
+
+/* Like the ready check's icon: a tinted square. */
 .advice-icon {
   display: grid;
   place-items: center;
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-sm);
   flex: none;
 }
 
 .advice-icon .icon {
-  width: 16px;
-  height: 16px;
+  width: 18px;
+  height: 18px;
+  stroke-width: 2.25;
+}
+
+@media (max-width: 560px) {
+  .advice-head strong {
+    font-size: var(--text-lg);
+  }
+
+  .advice-icon {
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+  }
+
+  .advice-icon .icon {
+    width: 15px;
+    height: 15px;
+  }
 }
 
 .dot {
@@ -335,9 +361,10 @@ const reference = computed(() => referenceText(props.advice))
   display: grid;
   align-content: start;
   gap: 2px;
-  padding: var(--space-2) var(--space-3);
+  padding: var(--space-3);
   border-radius: var(--radius-md);
   background: var(--surface-2);
+  border: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
 }
 
 .fact dt {

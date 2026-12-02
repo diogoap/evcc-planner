@@ -32,7 +32,7 @@ const adviceDays = computed(() => (props.plan.advice.enabled ? props.plan.advice
   <div class="stack">
     <section v-if="status?.priceSlots.length" class="card" aria-labelledby="prices-title">
       <div id="prices-title" class="card-title">
-        Published prices <span class="normal-case">incl. VAT</span>
+        Published prices <span class="title-note">incl. VAT</span>
       </div>
       <PriceChart
         :slots="status.priceSlots"
@@ -46,7 +46,7 @@ const adviceDays = computed(() => (props.plan.advice.enabled ? props.plan.advice
     </section>
 
     <section class="card" aria-labelledby="chart-title" data-testid="chart-card">
-      <div id="chart-title" class="card-title">SoC and prices <span class="normal-case">incl. VAT</span></div>
+      <div id="chart-title" class="card-title">SoC and prices <span class="title-note">incl. VAT</span></div>
       <PlanChart
         v-if="plan.timeline.length || status?.priceSlots.length"
         :timeline="plan.timeline"

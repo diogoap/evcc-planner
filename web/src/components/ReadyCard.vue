@@ -17,6 +17,7 @@ import {
 import { runAIPlan } from '../store'
 import AppIcon from './AppIcon.vue'
 import SendPlanButton from './SendPlanButton.vue'
+import SocGauge from './SocGauge.vue'
 
 // The ready check: will the car be ready for its next departure? The SoC and
 // range, the next departure and what it needs, what the planner does about
@@ -69,6 +70,11 @@ const climateTitle = computed(() => {
 })
 
 const headline = computed(() => readyHeadline(next.value, props.status, props.plan.now))
+// The gauge in words: the SoC and the next departure's target.
+const gaugeLabel = computed(() => {
+  const now = soc.value.known ? `State of charge ${pct(soc.value.percent)}` : 'State of charge unknown'
+  return next.value ? `${now}; the next departure needs ${next.value.targetSoc}%` : now
+})
 // "School drop-off, at School by 08:15 · then Office visit"
 const tripLine = computed(() => {
   const b = next.value
@@ -130,51 +136,57 @@ const adjustments = computed(() => props.plan.advice.adjustments.filter((a) => a
       </span>
     </div>
 
-    <template v-if="soc.known">
-      <div class="row items-baseline" :title="sources">
-        <span class="big" data-testid="soc">{{ pct(soc.percent) }}</span>
-        <span v-if="soc.rangeKm != null" class="muted" data-testid="soc-range"
-          >{{ km(soc.rangeKm) }} range</span
-        >
-        <span v-else class="muted small" data-testid="soc-range">Range: not reported</span>
-        <span v-if="soc.estimated && soc.projected != null" class="muted small">
-          ≈ {{ pct(soc.projected) }} after trips since
-        </span>
-      </div>
-      <div class="bar" role="img" :aria-label="`State of charge ${pct(soc.percent)}`">
-        <div class="bar-fill" :class="{ stale: soc.stale }" :style="{ width: `${soc.percent ?? 0}%` }" />
-        <div
-          v-if="next"
-          class="bar-target"
-          :style="{ left: `${Math.min(next.targetSoc, 100)}%` }"
-          :title="`Target ${next.targetSoc}%`"
-        />
-      </div>
-      <p v-if="soc.stale" class="small text-warn m-0" data-testid="soc-stale">
-        <AppIcon name="info" />
-        Last known, {{ soc.observedAt ? dateTime(soc.observedAt) : '' }}, from
-        {{ fromHA ? 'Home Assistant' : 'EVCC' }}
-      </p>
-    </template>
-    <template v-else>
-      <div class="big muted">—</div>
-      <p class="small text-warn m-0">SoC unknown. Plug in the car so EVCC can read it.</p>
-    </template>
+    <div class="ready-hero">
+      <SocGauge
+        class="ready-gauge"
+        :percent="soc.known ? soc.percent : null"
+        :target="next?.targetSoc"
+        :tone="headline.tone"
+        :stale="soc.stale"
+        :charging="!!status?.charging"
+        :label="gaugeLabel"
+      >
+        <div v-if="soc.known" class="gauge-readout" :title="sources">
+          <span class="big" data-testid="soc">{{ pct(soc.percent) }}</span>
+          <span v-if="soc.rangeKm != null" class="gauge-range muted" data-testid="soc-range"
+            >{{ km(soc.rangeKm) }} range</span
+          >
+          <span v-else class="gauge-range muted" data-testid="soc-range">Range: not reported</span>
+        </div>
+        <span v-else class="big muted">—</span>
+      </SocGauge>
 
-    <div class="ready-next">
-      <div class="ready-headline">
-        <span class="ready-icon" :class="`tone-${headline.tone}`"><AppIcon :name="headline.icon" /></span>
-        <p class="text-lg strong m-0 grow" data-testid="ready-headline">{{ headline.text }}</p>
-        <span v-if="next" class="pill normal-case" data-testid="next-needs"
-          >needs <span class="num" data-testid="next-target">{{ next.targetSoc }}%</span></span
-        >
-      </div>
-      <template v-if="next">
-        <p class="small muted m-0" data-testid="next-trips">{{ tripLine }}</p>
-        <p v-if="chargeLine" class="small m-0" :class="`text-${chargeLine.tone}`" data-testid="next-charge">
-          {{ chargeLine.text }}
+      <div class="ready-next">
+        <div class="ready-headline">
+          <span class="ready-icon" :class="`tone-${headline.tone}`"><AppIcon :name="headline.icon" /></span>
+          <p class="ready-title m-0" data-testid="ready-headline">{{ headline.text }}</p>
+        </div>
+        <template v-if="next">
+          <p class="small muted m-0" data-testid="next-trips">{{ tripLine }}</p>
+          <div class="row gap-2 mt-1">
+            <span class="pill normal-case" data-testid="next-needs"
+              ><AppIcon name="battery" />needs
+              <span class="num" data-testid="next-target">{{ next.targetSoc }}%</span></span
+            >
+            <span
+              v-if="chargeLine"
+              class="small"
+              :class="chargeLine.tone === 'bad' ? 'text-bad strong' : 'muted'"
+              data-testid="next-charge"
+              >{{ chargeLine.text }}</span
+            >
+          </div>
+        </template>
+        <p v-if="soc.known && soc.estimated && soc.projected != null" class="small muted m-0">
+          ≈ {{ pct(soc.projected) }} after trips since
         </p>
-      </template>
+        <p v-if="soc.known && soc.stale" class="small text-warn m-0" data-testid="soc-stale">
+          <AppIcon name="info" />
+          Last known, {{ soc.observedAt ? dateTime(soc.observedAt) : '' }}, from
+          {{ fromHA ? 'Home Assistant' : 'EVCC' }}
+        </p>
+        <p v-if="!soc.known" class="small text-warn m-0">SoC unknown. Plug in the car so EVCC can read it.</p>
+      </div>
     </div>
 
     <dl class="kv kv-left small ready-plan">
@@ -315,38 +327,128 @@ const adjustments = computed(() => props.plan.advice.adjustments.filter((a) => a
   white-space: nowrap;
 }
 
+/* The gauge beside the next departure; on narrow phones the departure
+   moves below the gauge. */
+.ready-hero {
+  --gauge-size: 168px;
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
+  padding-block: var(--space-1) var(--space-2);
+}
+
+.gauge-readout {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  /* Clear of the gauge's opening at the bottom. */
+  padding-top: var(--space-1);
+}
+
+.gauge-range {
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+  margin-top: 2px;
+}
+
 .ready-next {
   display: grid;
-  gap: 2px;
-  padding-top: var(--space-3);
-  border-top: 1px solid var(--border);
+  gap: var(--space-1);
+  min-width: 0;
+  flex: 1;
 }
 
 .ready-headline {
   display: flex;
-  align-items: center;
-  gap: var(--space-2);
+  align-items: flex-start;
+  gap: var(--space-3);
+  margin-bottom: var(--space-1);
 }
 
-/* The status at a glance: a coloured round icon before the headline. */
+.ready-title {
+  font-size: var(--text-xl);
+  font-weight: var(--weight-semibold);
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+  padding-top: 3px;
+  text-wrap: balance;
+}
+
+/* The status at a glance: a tinted square icon before the headline. */
 .ready-icon {
   display: grid;
   place-items: center;
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-sm);
   flex: none;
 }
 
 .ready-icon .icon {
-  width: 16px;
-  height: 16px;
+  width: 18px;
+  height: 18px;
   stroke-width: 2.5;
 }
 
+@media (max-width: 560px) {
+  .ready-hero {
+    --gauge-size: 128px;
+    gap: var(--space-4);
+  }
+
+  .ready-title {
+    font-size: var(--text-lg);
+    padding-top: 0;
+  }
+
+  .ready-icon {
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+  }
+
+  .ready-icon .icon {
+    width: 15px;
+    height: 15px;
+  }
+
+  .ready-headline {
+    gap: var(--space-2);
+  }
+}
+
+@media (max-width: 400px) {
+  .ready-hero {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .ready-gauge {
+    align-self: center;
+  }
+}
+
+/* What the planner does about it: label and value rows, divided by
+   hairlines. */
 .ready-plan {
-  padding-top: var(--space-3);
+  column-gap: 0;
+  row-gap: 0;
   border-top: 1px solid var(--border);
+}
+
+.ready-plan dt,
+.ready-plan dd {
+  padding-block: 9px;
+  border-bottom: 1px solid var(--border);
+}
+
+.ready-plan dt {
+  padding-right: var(--space-5);
+}
+
+.ready-plan > dt:last-of-type,
+.ready-plan > dd:last-of-type {
+  border-bottom: none;
 }
 
 /* With the card stretched beside the advice, the buttons stay at the bottom. */

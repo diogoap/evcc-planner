@@ -7,13 +7,15 @@ Illustrative demo data only, set on Monday evening, 9 November 2026. EVCC-inspir
 ```text
 EVCC Planner                     DEMO   Updated 19:00 ⟳
 
-DEMO CAR                            [Home] [Unplugged]
-38%   122 km
-[###########--------|-----------------]
-
-(x) Plug in by 06:36 for tomorrow 07:48     [needs 42%]
-School drop-off, at School by 08:15 · then Office visit
-2.3 kWh to charge, about 42 min
+Demo car                            [Home] [Unplugged]
+   .-~~~|-.     (x) Plug in by 06:36
+ /        \         for tomorrow 07:48
+|   38%    |    School drop-off, at School by 08:15
+| 122 km   |    · then Office visit
+ \        /     [needs 42%] 2.3 kWh to charge, about 42 min
+  '      '
+(the charge on a 270° gauge; the part still to charge in
+ the status colour, | the next departure's target)
 
 Trip plans    Automatic: sends 42% when plugged in
 EVCC plan     None

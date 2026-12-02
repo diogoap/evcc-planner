@@ -10,10 +10,14 @@ test.beforeEach(async ({ request }) => {
   expect((await request.post('/api/demo/history', { data: { low: 0.4 } })).status()).toBe(204)
 })
 
+// Waits for the panel's animations; one that was interrupted (such as a
+// button's hover transition) has settled too.
 async function settled(page: Page) {
   await page
     .getByTestId('day-panel')
-    .evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)))
+    .evaluate((el) =>
+      Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => undefined))),
+    )
 }
 
 test('a day opens in a panel with its trips, charging, advice, and actions', async ({ page, isMobile }) => {

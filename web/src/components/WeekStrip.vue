@@ -114,39 +114,46 @@ const tiles = computed(() =>
       <span class="week-date"
         ><span class="week-weekday">{{ t.weekday }}</span> <span class="num">{{ t.date }}</span></span
       >
-      <span class="week-wide week-figures small muted num"
-        ><span><AppIcon name="route" />{{ km(t.day.distanceKm) }}</span
-        ><span class="sr-only">, </span><span><AppIcon name="bolt" />{{ kwh(t.day.energyKWh) }}</span></span
-      >
       <span class="week-charge strong" :class="`text-${t.tile.tone}`"
         ><AppIcon v-if="t.tile.icon" :name="t.tile.icon" /><span aria-hidden="true">{{ t.tile.text }}</span
         ><span class="sr-only">{{ t.label }}</span></span
       >
-      <span v-if="t.detail" class="week-wide small muted num"><AppIcon name="battery" /> {{ t.detail }}</span>
-      <span
-        v-if="t.advice"
-        class="week-advice pill"
-        :class="`tone-${t.advice.tone}`"
-        :title="t.advice.text"
-        data-testid="badge-advice"
-        ><AppIcon :name="t.advice.icon" /><span class="week-wide">{{ t.advice.short }}</span></span
+      <span v-if="t.detail" class="week-wide week-detail small muted num"
+        ><AppIcon name="battery" />{{ t.detail }}</span
       >
-      <span v-if="t.confidence" class="sr-only">{{ t.confidence }}</span>
-      <span
-        v-if="t.price"
-        class="week-wide badge"
-        :class="t.good ? 'tone-ok' : `basis-${t.price.basis}`"
-        :title="t.good ? `${t.price.title}. ${t.good}` : t.price.title"
-        data-testid="badge-price"
-        ><AppIcon
-          :name="t.good ? 'bolt' : t.price.lowest ? 'arrow-down' : 'tag'"
-          :label="t.price.lowest ? 'Lowest' : undefined"
-        />{{ t.price.text }}</span
-      ><span v-if="t.price && t.good" class="sr-only">. {{ t.good }}</span>
-      <span v-if="t.day.reviewCount" class="week-review pill tone-warn" :title="reviewText(t.day.reviewCount)"
-        ><span aria-hidden="true">!</span
-        ><span class="week-wide">{{ reviewText(t.day.reviewCount) }}</span></span
+      <span class="week-wide week-figures small muted num"
+        ><span><AppIcon name="route" />{{ km(t.day.distanceKm) }}</span
+        ><span class="sr-only">, </span><span><AppIcon name="bolt" />{{ kwh(t.day.energyKWh) }}</span></span
       >
+      <span class="week-tags">
+        <span
+          v-if="t.advice"
+          class="week-advice pill"
+          :class="`tone-${t.advice.tone}`"
+          :title="t.advice.text"
+          data-testid="badge-advice"
+          ><AppIcon :name="t.advice.icon" /><span class="week-wide">{{ t.advice.short }}</span></span
+        >
+        <span v-if="t.confidence" class="sr-only">{{ t.confidence }}</span>
+        <span
+          v-if="t.price"
+          class="week-wide badge"
+          :class="t.good ? 'tone-ok' : `basis-${t.price.basis}`"
+          :title="t.good ? `${t.price.title}. ${t.good}` : t.price.title"
+          data-testid="badge-price"
+          ><AppIcon
+            :name="t.good ? 'bolt' : t.price.lowest ? 'arrow-down' : 'tag'"
+            :label="t.price.lowest ? 'Lowest' : undefined"
+          />{{ t.price.text }}</span
+        ><span v-if="t.price && t.good" class="sr-only">. {{ t.good }}</span>
+        <span
+          v-if="t.day.reviewCount"
+          class="week-review pill tone-warn"
+          :title="reviewText(t.day.reviewCount)"
+          ><span aria-hidden="true">!</span
+          ><span class="week-wide">{{ reviewText(t.day.reviewCount) }}</span></span
+        >
+      </span>
     </button>
     <span id="week-hint" class="sr-only"
       >Shows the day's advice. Press and hold, or use the context menu key, to open the day.</span
@@ -158,7 +165,7 @@ const tiles = computed(() =>
 .week {
   display: grid;
   grid-template-columns: repeat(var(--days, 7), minmax(0, 1fr));
-  gap: var(--space-1);
+  gap: 6px;
 }
 
 .week-day {
@@ -169,7 +176,7 @@ const tiles = computed(() =>
   align-items: center;
   gap: var(--space-1);
   min-width: 0;
-  padding: var(--space-2) 2px;
+  padding: var(--space-3) 2px var(--space-2);
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   background: var(--surface);
@@ -177,6 +184,11 @@ const tiles = computed(() =>
   font: inherit;
   cursor: pointer;
   box-shadow: var(--shadow);
+  transition:
+    border-color 0.15s,
+    background-color 0.15s,
+    box-shadow 0.15s,
+    transform 0.15s;
   /* Pressing and holding opens the day: no text selection or callout. */
   user-select: none;
   -webkit-user-select: none;
@@ -184,12 +196,19 @@ const tiles = computed(() =>
 }
 
 .week-day:hover {
-  background: var(--surface-2);
+  border-color: color-mix(in srgb, var(--control) 45%, var(--border));
 }
 
-.week-day[aria-pressed='true'] {
-  border-color: var(--accent-ui);
-  box-shadow: inset 0 0 0 1px var(--accent-ui);
+/* The selected day: an outline in the text colour over the light grey of
+   the list view's selected row. Not green, which stands for cheap prices
+   and charging. */
+.week-day[aria-pressed='true'],
+.week-day[aria-pressed='true']:hover {
+  border-color: var(--text);
+  background: var(--surface-2);
+  box-shadow:
+    inset 0 0 0 1px var(--text),
+    var(--shadow);
 }
 
 .week-day:focus-visible {
@@ -205,8 +224,8 @@ const tiles = computed(() =>
 }
 
 .week-weekday {
-  font-size: var(--text-xs);
-  font-weight: var(--weight-bold);
+  font-size: 0.7rem;
+  font-weight: var(--weight-semibold);
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--muted);
@@ -215,14 +234,25 @@ const tiles = computed(() =>
 .week-date .num {
   font-size: var(--text-lg);
   font-weight: var(--weight-semibold);
+  letter-spacing: -0.01em;
 }
 
 .week-charge {
   display: inline-flex;
   align-items: center;
   gap: 2px;
-  font-size: var(--text-sm);
+  font-size: var(--text-md);
   white-space: nowrap;
+  letter-spacing: -0.01em;
+}
+
+/* The advice, price, and review badges line up at the bottom of each day. */
+.week-tags {
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
 }
 
 .week-advice {
@@ -233,6 +263,12 @@ const tiles = computed(() =>
   display: flex;
   flex-wrap: wrap;
   gap: 0 var(--space-2);
+}
+
+.week-figures .icon,
+.week-detail .icon {
+  margin-right: 2px;
+  opacity: 0.8;
 }
 
 .week-review {
@@ -261,13 +297,29 @@ const tiles = computed(() =>
   .week-day {
     align-items: flex-start;
     text-align: left;
-    padding: var(--space-3);
+    gap: 6px;
+    padding: var(--space-3) var(--space-3) var(--space-3);
+  }
+
+  .week-day:hover {
+    transform: translateY(-1px);
   }
 
   .week-date {
     flex-direction: row;
     align-items: baseline;
-    gap: var(--space-1);
+    gap: 6px;
+  }
+
+  .week-charge {
+    font-size: var(--text-xl);
+    font-weight: var(--weight-bold);
+    margin-top: 2px;
+  }
+
+  .week-tags {
+    align-items: flex-start;
+    padding-top: var(--space-1);
   }
 
   .week-advice {

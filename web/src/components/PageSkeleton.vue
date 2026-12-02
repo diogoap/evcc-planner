@@ -8,12 +8,18 @@ defineProps<{ kind: 'overview' | 'list' | 'form' }>()
   <div class="page-skeleton" aria-busy="true" data-testid="skeleton">
     <span class="sr-only" role="status">Loading…</span>
     <template v-if="kind === 'overview'">
-      <div class="card stack gap-3">
+      <div class="card stack gap-4">
         <span class="skeleton sk-line w30" />
-        <span class="skeleton sk-big" />
-        <span class="skeleton sk-bar" />
-        <span class="skeleton sk-line w70" />
-        <span class="skeleton sk-line w50" />
+        <div class="sk-hero">
+          <span class="skeleton sk-gauge" />
+          <div class="stack gap-3 grow">
+            <span class="skeleton sk-title" />
+            <span class="skeleton sk-line w70" />
+            <span class="skeleton sk-line w50" />
+          </div>
+        </div>
+        <span class="skeleton sk-line w85" />
+        <span class="skeleton sk-line w60" />
       </div>
       <div class="sk-week">
         <span v-for="i in 7" :key="i" class="skeleton sk-tile" />
@@ -72,13 +78,34 @@ defineProps<{ kind: 'overview' | 'list' | 'form' }>()
   width: 85%;
 }
 
-.sk-big {
-  height: 36px;
-  width: 30%;
+/* The SoC gauge beside the next departure, as on the ready card. */
+.sk-hero {
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
 }
 
-.sk-bar {
-  height: 10px;
+.sk-gauge {
+  width: 168px;
+  height: 168px;
+  flex: none;
+  border-radius: 50%;
+}
+
+.sk-title {
+  height: 22px;
+  width: 80%;
+}
+
+@media (max-width: 560px) {
+  .sk-hero {
+    gap: var(--space-4);
+  }
+
+  .sk-gauge {
+    width: 128px;
+    height: 128px;
+  }
 }
 
 .sk-input {

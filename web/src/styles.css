@@ -25,8 +25,8 @@
   --space-8: 32px;
 
   --radius-sm: 10px; /* inputs, chips */
-  --radius-md: 12px; /* banners, panels, toasts */
-  --radius: 16px; /* cards, dialogs */
+  --radius-md: 14px; /* banners, panels, toasts */
+  --radius: 20px; /* cards, dialogs */
   --radius-pill: 999px;
   /* The smallest target on touch screens. */
   --touch: 44px;
@@ -57,8 +57,18 @@
   --bad: #bc3f0c;
   --bad-soft: #fde8e0;
   --overlay: rgba(10, 12, 25, 0.45);
-  --shadow: 0 1px 2px rgba(20, 20, 40, 0.04), 0 4px 16px rgba(20, 20, 40, 0.05);
-  --shadow-lg: 0 8px 28px rgba(20, 20, 40, 0.18);
+  /* Layered, soft shadows: a hairline, a contact shadow, and ambient depth. */
+  --shadow-xs: 0 1px 2px rgba(16, 18, 40, 0.06);
+  --shadow:
+    0 1px 2px rgba(16, 18, 40, 0.04), 0 2px 6px -2px rgba(16, 18, 40, 0.05),
+    0 12px 28px -14px rgba(16, 18, 40, 0.1);
+  --shadow-lg: 0 2px 6px rgba(16, 18, 40, 0.06), 0 18px 48px -12px rgba(16, 18, 40, 0.24);
+  /* A faint green light at the top of the page. */
+  --glow: rgba(15, 221, 66, 0.09);
+  --glow-2: rgba(36, 96, 228, 0.05);
+  /* The SoC gauge's empty track. */
+  --gauge-track: #ebebf1;
+  --topbar-bg: rgba(255, 255, 255, 0.78);
 
   /* Charts: Chart.js reads these (plain colours only). */
   --chart-text: var(--muted);
@@ -101,8 +111,14 @@
     --bad: #ff8a65;
     --bad-soft: #3d1d14;
     --overlay: rgba(0, 0, 0, 0.6);
-    --shadow: none;
-    --shadow-lg: 0 8px 28px rgba(0, 0, 0, 0.5);
+    /* Dark surfaces get a faint light edge on top instead of a shadow. */
+    --shadow-xs: none;
+    --shadow: inset 0 1px 0 rgba(255, 255, 255, 0.035), 0 12px 28px -16px rgba(0, 0, 0, 0.6);
+    --shadow-lg: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 18px 48px -12px rgba(0, 0, 0, 0.7);
+    --glow: rgba(15, 221, 66, 0.07);
+    --glow-2: rgba(122, 162, 255, 0.06);
+    --gauge-track: #252b42;
+    --topbar-bg: rgba(14, 19, 36, 0.78);
     --chart-grid: rgba(232, 233, 241, 0.08);
     --chart-day: rgba(232, 233, 241, 0.35);
     --chart-price: #a998ff;
@@ -126,6 +142,16 @@ body {
   font-size: 15px;
   line-height: 1.45;
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Depth behind the page: soft light from the top, scrolling with it. */
+body {
+  min-height: 100vh;
+  background:
+    radial-gradient(900px 420px at 15% -160px, var(--glow), transparent 70%),
+    radial-gradient(900px 420px at 90% -200px, var(--glow-2), transparent 70%), var(--bg);
+  background-repeat: no-repeat;
 }
 
 a {
@@ -141,12 +167,13 @@ h3 {
 
 h1 {
   font-size: var(--text-2xl);
+  letter-spacing: -0.015em;
 }
 
 .page {
   max-width: 1080px;
   margin: 0 auto;
-  padding: var(--space-5) var(--edge-right) 64px var(--edge-left);
+  padding: var(--space-6) var(--edge-right) 64px var(--edge-left);
 }
 
 .page-head {
@@ -180,27 +207,37 @@ h1 {
   border: 1px solid var(--border);
   border-radius: var(--radius);
   box-shadow: var(--shadow);
-  padding: 18px var(--space-5);
+  padding: var(--space-5) var(--space-6);
   min-width: 0;
 }
 
+/* A card's or section's heading: its title, with controls or a note on the
+   right. */
 .card-title {
-  font-size: var(--text-xs);
-  font-weight: var(--weight-bold);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--muted);
-  margin-bottom: 10px;
+  font-size: var(--text-base);
+  font-weight: var(--weight-semibold);
+  letter-spacing: -0.01em;
+  color: var(--text);
+  margin-bottom: var(--space-3);
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
 }
 
+/* A quiet note beside a title, e.g. "incl. VAT". */
+.title-note {
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+  letter-spacing: 0;
+  color: var(--muted);
+}
+
 .big {
   font-size: var(--text-display);
   font-weight: var(--weight-bold);
-  line-height: 1.1;
+  line-height: 1.05;
+  letter-spacing: -0.03em;
   font-variant-numeric: tabular-nums;
 }
 
@@ -288,10 +325,22 @@ h1 {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  box-shadow: var(--shadow-xs);
+  transition:
+    background-color 0.15s,
+    border-color 0.15s,
+    box-shadow 0.15s,
+    color 0.15s,
+    filter 0.15s;
 }
 
 .btn:hover {
   background: var(--surface-2);
+  border-color: color-mix(in srgb, var(--control) 40%, var(--border));
+}
+
+.btn:active:not(:disabled) {
+  transform: translateY(0.5px);
 }
 
 .btn:focus-visible,
@@ -310,17 +359,29 @@ summary:focus-visible,
   background: var(--accent);
   border-color: var(--accent);
   color: var(--on-accent);
+  font-weight: var(--weight-semibold);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.3),
+    0 1px 2px rgba(6, 33, 15, 0.2),
+    0 4px 12px -4px rgba(15, 221, 66, 0.45);
 }
 
 .btn.primary:hover {
-  filter: brightness(0.95);
+  background: var(--accent);
+  border-color: var(--accent);
+  filter: brightness(0.96) saturate(1.05);
 }
 
 .btn.ghost {
   border-color: transparent;
   background: transparent;
+  box-shadow: none;
   padding-left: var(--space-2);
   padding-right: var(--space-2);
+}
+
+.btn.ghost:hover {
+  background: var(--surface-2);
 }
 
 .btn.danger {
@@ -377,6 +438,7 @@ summary:focus-visible,
 .segmented .btn {
   border-color: transparent;
   background: transparent;
+  box-shadow: none;
   color: var(--muted);
 }
 
@@ -483,6 +545,7 @@ summary:focus-visible,
   border-radius: var(--radius-md);
   padding: 10px 14px;
   margin-bottom: var(--space-4);
+  border: 1px solid color-mix(in srgb, currentColor 14%, transparent);
 }
 
 /* Forms */
@@ -504,6 +567,23 @@ textarea {
   padding: var(--space-2) 10px;
   min-width: 0;
   width: 100%;
+}
+
+/* A select that sits among buttons: pill-shaped, with its own chevron. */
+select.select-pill {
+  width: auto;
+  appearance: none;
+  -webkit-appearance: none;
+  border-radius: var(--radius-pill);
+  padding: var(--space-1) 30px var(--space-1) 12px;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  box-shadow: var(--shadow-xs);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23898b97' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+  background-size: 14px;
+  cursor: pointer;
 }
 
 input[type='checkbox'],
@@ -610,7 +690,9 @@ input[type='radio'] {
 
 /* Navigation */
 .topbar {
-  background: var(--surface);
+  background: var(--topbar-bg);
+  -webkit-backdrop-filter: saturate(1.8) blur(16px);
+  backdrop-filter: saturate(1.8) blur(16px);
   border-bottom: 1px solid var(--border);
   padding-top: env(safe-area-inset-top);
 }
@@ -641,11 +723,28 @@ input[type='radio'] {
   gap: 10px;
   font-weight: var(--weight-bold);
   font-size: 1.05rem;
+  letter-spacing: -0.015em;
 }
 
 .brand-mark {
-  width: 26px;
-  height: 26px;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  box-shadow:
+    0 1px 2px rgba(11, 15, 30, 0.2),
+    0 4px 12px -4px rgba(15, 221, 66, 0.4);
+}
+
+/* A green dot beside the time of a successful refresh. */
+.live-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent-ui);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-ui) 20%, transparent);
+  display: inline-block;
+  margin-right: 6px;
+  vertical-align: 1px;
 }
 
 .tabs {
@@ -657,19 +756,40 @@ input[type='radio'] {
 }
 
 .tabs a {
+  position: relative;
   text-decoration: none;
-  padding: 10px var(--space-3);
+  padding: 10px var(--space-3) 12px;
   color: var(--muted);
-  border-bottom: 2px solid transparent;
   white-space: nowrap;
   font-weight: var(--weight-medium);
   display: inline-flex;
   align-items: center;
+  transition: color 0.15s;
+}
+
+.tabs a:hover {
+  color: var(--text);
+}
+
+/* The current page: a rounded green line under its name. */
+.tabs a::after {
+  content: '';
+  position: absolute;
+  left: var(--space-3);
+  right: var(--space-3);
+  bottom: -1px;
+  height: 3px;
+  border-radius: 3px 3px 0 0;
+  background: transparent;
+  transition: background-color 0.15s;
 }
 
 .tabs a.router-link-exact-active {
   color: var(--text);
-  border-bottom-color: var(--accent);
+}
+
+.tabs a.router-link-exact-active::after {
+  background: var(--accent);
 }
 
 /* Bottom navigation, on phones only (see the 640 px query below). */
@@ -828,6 +948,11 @@ input[type='radio'] {
   }
 }
 
+.chart-legend .chip {
+  border-radius: var(--radius-pill);
+  padding-inline: 12px;
+}
+
 .chart-legend .chip[aria-pressed='false'] {
   text-decoration: none;
 }
@@ -904,6 +1029,15 @@ html.modal-open {
   padding: 10px 14px;
   border-radius: var(--radius-md);
   font-size: var(--text-md);
+  box-shadow: var(--shadow-lg);
+  animation: toast-in 0.2s ease-out;
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
 }
 
 .toast.error {
@@ -1110,7 +1244,7 @@ details summary {
   }
 
   .card {
-    padding: var(--space-4);
+    padding: var(--space-4) var(--space-4) var(--space-5);
   }
 
   .hide-sm {
@@ -1150,7 +1284,9 @@ details summary {
     position: fixed;
     inset: auto 0 0;
     z-index: 40;
-    background: var(--surface);
+    background: var(--topbar-bg);
+    -webkit-backdrop-filter: saturate(1.8) blur(16px);
+    backdrop-filter: saturate(1.8) blur(16px);
     border-top: 1px solid var(--border);
     padding: var(--space-1) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
   }
