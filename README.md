@@ -9,6 +9,45 @@ charging. See [FEATURES.md](FEATURES.md) for everything it does in short,
 for the UI direction, and [AUTOMATION.md](AUTOMATION.md) for every rule of
 the automatic plans and notifications.
 
+## Screenshots
+
+Demo mode (`make dev`) on Monday 9 November 2026 at 19:00, with sample data.
+
+<table>
+  <tr>
+    <th width="72%">Desktop</th>
+    <th>Phone</th>
+  </tr>
+  <tr>
+    <td colspan="2"><strong>Overview</strong>: will the car be ready? The charge on a gauge with the next departure, the day's advice, the next seven days, and the price, SoC, and price history charts.</td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/overview-desktop.png" alt="Overview on a desktop: the car at 38% on a gauge, plug in by 06:36 for tomorrow 07:48, Monday's advice, the next seven days, and the charts"></td>
+    <td><img src="docs/screenshots/overview-phone.png" alt="Overview on a phone: the charge gauge and the next departure"></td>
+  </tr>
+  <tr>
+    <td colspan="2"><strong>Trips</strong>: each day's trips from the calendar, recurring schedules, and one-off trips, with their route, distance, energy, and the charge each departure needs.</td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/trips-desktop.png" alt="Trips on a desktop: Tuesday's school runs and office visit with distances and energy"></td>
+    <td><img src="docs/screenshots/trips-phone.png" alt="Trips on a phone"></td>
+  </tr>
+  <tr>
+    <td colspan="2"><strong>Activity</strong>: every change, plan sent to EVCC, and call to an outside service, with before → after values.</td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/activity-desktop.png" alt="Activity on a desktop: external API usage and the activity log with a plan sent to EVCC, an edited trip, and an added place"></td>
+    <td><img src="docs/screenshots/activity-phone.png" alt="The activity log on a phone"></td>
+  </tr>
+  <tr>
+    <td colspan="2"><strong>Settings</strong>: home and vehicle, planning, advice and AI mode, places, notifications, car climate, and connections.</td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/settings-desktop.png" alt="Settings on a desktop: home and vehicle"></td>
+    <td><img src="docs/screenshots/settings-phone.png" alt="Settings on a phone"></td>
+  </tr>
+</table>
+
 **V1:** trip UI, recurring schedules, calendar and EVCC connections,
 route-based energy and SoC targets, feasibility, plan previews, and a
 confirmed, manual **Send plan to EVCC**.
