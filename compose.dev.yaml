@@ -15,6 +15,7 @@ services:
       - "127.0.0.1:${DEV_PORT:-7203}:7201"
     environment:
       EVCC_PLANNER_DEMO: ${EVCC_PLANNER_DEMO:-true}
+      EVCC_PLANNER_DEMO_HISTORY: ${EVCC_PLANNER_DEMO_HISTORY:-true}
     env_file:
       - path: .env
         required: false

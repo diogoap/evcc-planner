@@ -32,10 +32,13 @@ const (
 )
 
 type Config struct {
-	Server        ServerConfig        `yaml:"server"`
-	Timezone      string              `yaml:"timezone"`
-	DataDir       string              `yaml:"data_dir"`
-	Demo          bool                `yaml:"demo"`
+	Server   ServerConfig `yaml:"server"`
+	Timezone string       `yaml:"timezone"`
+	DataDir  string       `yaml:"data_dir"`
+	Demo     bool         `yaml:"demo"`
+	// DemoHistory fills the demo's price history with a year of sample days
+	// (demo mode only; `make dev` turns it on, tests leave it off).
+	DemoHistory   bool                `yaml:"demo_history"`
 	FixedTime     string              `yaml:"fixed_time"`
 	EVCC          EVCCConfig          `yaml:"evcc"`
 	Calendar      CalendarConfig      `yaml:"calendar"`
@@ -294,6 +297,13 @@ func (c *Config) applyEnv(getenv func(string) string) error {
 			return fmt.Errorf("EVCC_PLANNER_DEMO: %w", err)
 		}
 		c.Demo = demo
+	}
+	if v := getenv("EVCC_PLANNER_DEMO_HISTORY"); v != "" {
+		history, err := strconv.ParseBool(v)
+		if err != nil {
+			return fmt.Errorf("EVCC_PLANNER_DEMO_HISTORY: %w", err)
+		}
+		c.DemoHistory = history
 	}
 	if c.Routes.APIKeyEnv != "" {
 		c.Routes.APIKey = strings.TrimSpace(getenv(c.Routes.APIKeyEnv))

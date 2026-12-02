@@ -43,7 +43,8 @@ func main() {
 
 	env := append(os.Environ(), "EVCC_PLANNER_LISTEN="+apiAddr, "EVCC_PLANNER_WEB_DIR=web/dist")
 	if *demo {
-		env = append(env, "EVCC_PLANNER_DEMO=true")
+		// A year of sample price history, so its chart always has data.
+		env = append(env, "EVCC_PLANNER_DEMO=true", "EVCC_PLANNER_DEMO_HISTORY=true")
 	}
 
 	var wg sync.WaitGroup

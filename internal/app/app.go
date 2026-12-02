@@ -126,7 +126,7 @@ func New(cfg *config.Config, log *slog.Logger) (*App, error) {
 		return i
 	}
 	if cfg.Demo {
-		if err := demo.Seed(st, clk.Now(), cfg.Location, cfg.Defaults.Settings()); err != nil {
+		if err := seedDemo(st, cfg, clk.Now()); err != nil {
 			st.Close()
 			return nil, fmt.Errorf("seed demo data: %w", err)
 		}
@@ -151,7 +151,7 @@ func New(cfg *config.Config, log *slog.Logger) (*App, error) {
 			if err := st.Reset(); err != nil {
 				return err
 			}
-			if err := demo.Seed(st, clk.Now(), cfg.Location, cfg.Defaults.Settings()); err != nil {
+			if err := seedDemo(st, cfg, clk.Now()); err != nil {
 				return err
 			}
 			if err := svc.LoadSettings(); err != nil {
@@ -501,3 +501,15 @@ func (a *App) every(ctx context.Context, wg *sync.WaitGroup, job string, interva
 }
 
 func fixed(d time.Duration) func() time.Duration { return func() time.Duration { return d } }
+
+// seedDemo fills an empty demo database, and with demo_history a year of
+// sample price history (days already recorded are kept).
+func seedDemo(st *store.Store, cfg *config.Config, now time.Time) error {
+	if err := demo.Seed(st, now, cfg.Location, cfg.Defaults.Settings()); err != nil {
+		return err
+	}
+	if !cfg.DemoHistory {
+		return nil
+	}
+	return demo.SeedHistory(st, now, cfg.Location, demo.HistoryDays)
+}

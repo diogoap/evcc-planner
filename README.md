@@ -64,7 +64,9 @@ make dev     # demo data + stubbed integrations; open http://127.0.0.1:7201
 `make dev` needs no API keys. It runs the Go API on 127.0.0.1:7202 (rebuilt and
 restarted when Go or config files change) and the Vite UI on 127.0.0.1:7201 with
 hot reload. Ctrl+C stops both. Demo data lives in `data/demo.db`; `make dev-reset`
-deletes it. To see how an outage looks, take a demo service down under Settings →
+deletes it. The demo's price history starts with a year of sample days
+(`EVCC_PLANNER_DEMO_HISTORY=true`, set by `make dev`; days the app records itself
+are kept), so its chart always has data. To see how an outage looks, take a demo service down under Settings →
 Connections → Demo outages (or `PUT /api/demo/faults` with
 `{"service": "homeassistant", "fault": "down"}`, `"slow"` to make its calls time
 out, or `"key"` to refuse its key; `"fault": ""` brings it back).
@@ -94,7 +96,8 @@ out, or `"key"` to refuse its key; `"fault": ""` brings it back).
 | `data/` | SQLite database with everything edited in the UI, including the connection settings. | No |
 
 Other environment variables: `EVCC_PLANNER_LISTEN`, `EVCC_PLANNER_DATA_DIR`,
-`EVCC_PLANNER_WEB_DIR`, `EVCC_PLANNER_DEMO`.
+`EVCC_PLANNER_WEB_DIR`, `EVCC_PLANNER_DEMO`, `EVCC_PLANNER_DEMO_HISTORY` (demo
+mode only: a year of sample price history).
 
 Personal data (home address, vehicle and buffer settings, saved places,
 recurring trips) is edited in the UI and stored in SQLite; config values only

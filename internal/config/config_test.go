@@ -97,7 +97,7 @@ func TestEnvOverridesAndDemo(t *testing.T) {
 	dir := t.TempDir()
 	base := write(t, dir, "config.yaml", "evcc:\n  mode: live\n")
 	cfg, err := Load(Options{Path: base, Getenv: env(map[string]string{
-		"EVCC_PLANNER_LISTEN": "0.0.0.0:7201", "EVCC_PLANNER_DEMO": "true",
+		"EVCC_PLANNER_LISTEN": "0.0.0.0:7201", "EVCC_PLANNER_DEMO": "true", "EVCC_PLANNER_DEMO_HISTORY": "true",
 		"EVCC_PLANNER_FIXED_TIME": "2026-11-09T19:00:00+01:00", "EVCC_PLANNER_DATA_DIR": "/data",
 	})})
 	if err != nil {
@@ -105,6 +105,9 @@ func TestEnvOverridesAndDemo(t *testing.T) {
 	}
 	if cfg.Server.Listen != "0.0.0.0:7201" {
 		t.Errorf("env overrides not applied: %+v", cfg.Server)
+	}
+	if !cfg.DemoHistory {
+		t.Error("EVCC_PLANNER_DEMO_HISTORY not applied")
 	}
 	if cfg.EVCC.Mode != ModeStub || cfg.Calendar.Mode != ModeStub || cfg.Routes.Mode != ModeStub {
 		t.Errorf("demo must force stubs: %s %s %s", cfg.EVCC.Mode, cfg.Calendar.Mode, cfg.Routes.Mode)

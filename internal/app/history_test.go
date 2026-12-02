@@ -2,12 +2,17 @@ package app
 
 import (
 	"context"
+	"io"
+	"log/slog"
 	"math"
 	"net/http"
+	"os"
+	"path/filepath"
 	"reflect"
 	"testing"
 	"time"
 
+	"github.com/diogoap/evcc-planner/internal/config"
 	"github.com/diogoap/evcc-planner/internal/localtime"
 	"github.com/diogoap/evcc-planner/internal/model"
 )
@@ -161,5 +166,45 @@ func TestHistoryWaitsForTheFirstEVCCCheck(t *testing.T) {
 	}
 	if h := ta.history(""); len(h.Days) != 1 || h.Days[0].PriceHours != 24 {
 		t.Fatalf("after the first EVCC check: %+v", h.Days)
+	}
+}
+
+// With demo_history (what `make dev` turns on), the demo starts with a year
+// of sample days and gets them back after a reset; without it (the default,
+// and every other test), the history starts empty.
+func TestDemoHistoryFillsAYearOfPastDays(t *testing.T) {
+	dir := t.TempDir()
+	cfgPath := filepath.Join(dir, "config.yaml")
+	yaml := "demo: true\ndemo_history: true\nfixed_time: " + fixedNow + "\ndata_dir: " + filepath.Join(dir, "data") +
+		"\nserver:\n  web_dir: " + filepath.Join(dir, "web") + "\n"
+	if err := os.WriteFile(cfgPath, []byte(yaml), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := config.Load(config.Options{Path: cfgPath, Getenv: func(string) string { return "" }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, err := New(cfg, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { a.Close() })
+	ta := &testApp{t: t, app: a, dir: dir}
+
+	got := ta.history("")
+	if got.First != "2025-11-09" || len(got.Days) != 365 || got.Days[364].Date != "2026-11-08" {
+		t.Fatalf("history = %d days from %s", len(got.Days), got.First)
+	}
+	d := got.Days[0]
+	if d.PriceMin == nil || d.PriceAvg == nil || d.PriceMax == nil || d.WindBft == nil || d.SunshinePct == nil ||
+		d.DistanceKm == nil || d.EnergyKWh == nil || d.SolarKWh == nil {
+		t.Fatalf("a sample day should have every figure: %+v", d)
+	}
+
+	// A reset brings them back, and records today as usual.
+	ta.json("POST", "/api/demo/reset", map[string]any{}, http.StatusNoContent, nil)
+	if after := ta.history(""); after.First != "2025-11-09" || len(after.Days) != 366 ||
+		after.Days[365].Date != "2026-11-09" || !reflect.DeepEqual(after.Days[0], d) {
+		t.Fatalf("after a reset: %d days from %s", len(after.Days), after.First)
 	}
 }
