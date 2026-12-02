@@ -755,6 +755,12 @@ async function applyDemo() {
     background: var(--accent-soft);
     color: var(--accent-strong);
   }
+
+  /* The buttons show the current section by their colour, not the tabs'
+     underline. */
+  .settings-tabs a::after {
+    display: none;
+  }
 }
 
 .place-name {
