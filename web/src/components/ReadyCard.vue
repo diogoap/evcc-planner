@@ -16,6 +16,7 @@ import {
 } from '../lib/status'
 import { runAIPlan } from '../store'
 import AppIcon from './AppIcon.vue'
+import InfoTip from './InfoTip.vue'
 import SendPlanButton from './SendPlanButton.vue'
 import SocGauge from './SocGauge.vue'
 
@@ -100,6 +101,13 @@ const ahead = computed(() =>
     : [],
 )
 const aiTarget = computed(() => props.plan.control.target?.source === 'ai' && !props.plan.control.paused)
+const aiReason = computed(() => (aiTarget.value ? props.plan.control.target?.reason : '') || '')
+// Kept behind the info button so the card stays short, also in AI mode.
+const details = computed(() => ahead.value.length > 0 || !!aiReason.value || props.plan.advice.autoApply)
+// When the AI plan was made: the time alone today, so Run AI now fits beside it.
+function madeAt(at: string) {
+  return localDate(at) === localDate(props.plan.now) ? clock(at) : dateTime(at)
+}
 const aiRunning = ref(false)
 async function runAI() {
   aiRunning.value = true
@@ -192,15 +200,23 @@ const adjustments = computed(() => props.plan.advice.adjustments.filter((a) => a
     <dl class="kv kv-left small ready-plan">
       <dt>Trip plans</dt>
       <dd>
-        <span data-testid="trip-plans">{{ control.mode }}</span>
+        <span class="mode-line">
+          <span data-testid="trip-plans">{{ control.mode }}</span>
+          <!-- The details: later trips the target includes, the AI's reason,
+               and whether advice plans are made automatically. -->
+          <InfoTip v-if="details" label="Trip plan details" data-testid="trip-plan-details">
+            <ul v-if="ahead.length" class="list-indent m-0" data-testid="ahead">
+              <li v-for="a in ahead" :key="a.tripKey">{{ aheadText(a, aiTarget) }}</li>
+            </ul>
+            <span v-if="aiReason" class="tip-part" data-testid="ai-reason">Why: {{ aiReason }}</span>
+            <span v-if="plan.advice.autoApply" class="tip-part"
+              ><span class="muted tip-label">Advice:</span
+              ><span data-testid="auto-apply">Plans created automatically</span></span
+            >
+          </InfoTip>
+        </span>
         <div v-if="control.detail" :class="`text-${control.tone}`" data-testid="control-detail">
           {{ control.detail }}
-        </div>
-        <ul v-if="ahead.length" class="muted list-indent mt-1" data-testid="ahead">
-          <li v-for="a in ahead" :key="a.tripKey">{{ aheadText(a, aiTarget) }}</li>
-        </ul>
-        <div v-if="aiTarget && plan.control.target?.reason" class="muted mt-1" data-testid="ai-reason">
-          Why: {{ plan.control.target.reason }}
         </div>
         <button
           v-if="plan.control.paused"
@@ -214,7 +230,7 @@ const adjustments = computed(() => props.plan.advice.adjustments.filter((a) => a
       </dd>
       <template v-if="plan.ai">
         <dt>AI plan</dt>
-        <!-- The target's reason is under Trip plans and each day's under its
+        <!-- The target's reason is in Trip plans' details and each day's under its
              advice; the week's summary is under Settings → Advice → AI mode. -->
         <dd data-testid="ai-plan">
           <!-- A note beside an AI plan in use is information, not a warning. -->
@@ -225,9 +241,7 @@ const adjustments = computed(() => props.plan.advice.adjustments.filter((a) => a
             >{{ plan.ai.note }}</span
           >
           <span class="row gap-2">
-            <span v-if="plan.ai.inUse && plan.ai.runAt" class="muted"
-              >Made {{ dateTime(plan.ai.runAt) }}</span
-            >
+            <span v-if="plan.ai.inUse && plan.ai.runAt" class="muted">Made {{ madeAt(plan.ai.runAt) }}</span>
             <button
               v-if="plan.ai.canRun"
               class="btn sm"
@@ -259,10 +273,6 @@ const adjustments = computed(() => props.plan.advice.adjustments.filter((a) => a
           <span class="muted"> · restores {{ dateTime(a.expiresAt) }}</span>
           <button class="btn sm ghost" type="button" @click="emit('cancel', a.id)">End now</button>
         </dd>
-      </template>
-      <template v-if="plan.advice.autoApply">
-        <dt>Advice</dt>
-        <dd data-testid="auto-apply">Plans created automatically</dd>
       </template>
       <template v-if="climatePlan">
         <dt>Climate</dt>
@@ -327,8 +337,7 @@ const adjustments = computed(() => props.plan.advice.adjustments.filter((a) => a
   white-space: nowrap;
 }
 
-/* The gauge beside the next departure; on narrow phones the departure
-   moves below the gauge. */
+/* The gauge beside the next departure. */
 .ready-hero {
   --gauge-size: 168px;
   display: flex;
@@ -417,7 +426,25 @@ const adjustments = computed(() => props.plan.advice.adjustments.filter((a) => a
   }
 }
 
+/* Narrow phones: a smaller gauge beside the departure, which is shorter
+   than the departure below the gauge. */
 @media (max-width: 400px) {
+  .ready-hero {
+    --gauge-size: 108px;
+    gap: var(--space-3);
+  }
+
+  .gauge-readout .big {
+    font-size: 1.75rem;
+  }
+
+  .gauge-range {
+    font-size: 0.68rem;
+  }
+}
+
+/* The smallest phones: the departure below the gauge. */
+@media (max-width: 340px) {
   .ready-hero {
     flex-direction: column;
     align-items: stretch;
@@ -426,6 +453,34 @@ const adjustments = computed(() => props.plan.advice.adjustments.filter((a) => a
   .ready-gauge {
     align-self: center;
   }
+}
+
+/* The trip plans' mode with its details button. */
+.mode-line {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* The info button's touch target reaches 8px past its icon. */
+@media (pointer: coarse) {
+  .mode-line {
+    gap: var(--space-3);
+  }
+}
+
+.tip-label {
+  margin-right: 0.3em;
+}
+
+/* Each part of the details on its own line, apart from the next. */
+.tip-part {
+  display: block;
+}
+
+.tip-part + .tip-part,
+ul + .tip-part {
+  margin-top: var(--space-2);
 }
 
 /* What the planner does about it: label and value rows, divided by
@@ -464,6 +519,16 @@ const adjustments = computed(() => props.plan.advice.adjustments.filter((a) => a
 @media (max-width: 640px) {
   .ready-actions {
     gap: 6px;
+  }
+
+  /* Phones: tighter rows, and more room for the values. */
+  .ready-plan dt,
+  .ready-plan dd {
+    padding-block: 6px;
+  }
+
+  .ready-plan dt {
+    padding-right: var(--space-3);
   }
 
   .history-icon {

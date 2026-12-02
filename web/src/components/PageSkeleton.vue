@@ -108,6 +108,17 @@ defineProps<{ kind: 'overview' | 'list' | 'form' }>()
   }
 }
 
+@media (max-width: 400px) {
+  .sk-hero {
+    gap: var(--space-3);
+  }
+
+  .sk-gauge {
+    width: 108px;
+    height: 108px;
+  }
+}
+
 .sk-input {
   height: 38px;
 }

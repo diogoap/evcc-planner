@@ -322,6 +322,58 @@ describe('ReadyCard', () => {
     expect(charging.get('.gauge-need').classes()).toContain('need-ok')
   })
 
+  it('keeps the trip plan details behind an info button, so the card stays short', async () => {
+    const target = {
+      soc: 64,
+      minSoc: 42,
+      readyBy: '2026-11-10T06:48:00Z',
+      tripKey: 'recurring:1:2026-11-10',
+      title: 'School drop-off',
+      covered: false,
+      ahead: [
+        {
+          tripKey: 'recurring:2:2026-11-10',
+          title: 'School pickup',
+          departAt: '2026-11-10T13:33:00Z',
+          energyPct: 4,
+          priceAhead: 0.17,
+          priceLater: null,
+          savingEur: 0.2,
+        },
+      ],
+      savingEur: 0.2,
+      charging: [],
+      source: 'ai' as const,
+      reason: 'Tonight is cheaper than tomorrow afternoon.',
+    }
+    const w = ready(
+      plan({
+        control: { mode: 'ai', paused: false, target },
+        advice: { enabled: true, autoApply: true, days: [], sources: [], adjustments: [] },
+      }),
+    )
+    const tip = w.get('[data-testid=trip-plan-details]')
+    const panel = tip.get('.info-tip-panel')
+    expect(panel.attributes('style')).toContain('display: none')
+    // Only the mode and its one-line status show; Advice is no row of its own.
+    expect(w.findAll('dt').map((d) => d.text())).not.toContain('Advice')
+    await tip.get('button').trigger('click')
+    expect(panel.attributes('style')).not.toContain('display: none')
+    expect(tip.get('[data-testid=ahead]').text()).toContain('School pickup')
+    expect(tip.get('[data-testid=ai-reason]').text()).toBe('Why: Tonight is cheaper than tomorrow afternoon.')
+    expect(tip.get('[data-testid=auto-apply]').text()).toBe('Plans created automatically')
+
+    // Nothing to tell: no button.
+    expect(ready(plan()).find('[data-testid=trip-plan-details]').exists()).toBe(false)
+  })
+
+  it('says when the AI plan was made: the time alone today, else the day too', () => {
+    const made = (runAt: string) =>
+      ready(plan({ ai: { inUse: true, running: false, canRun: true, runAt } })).get('[data-testid=ai-plan]')
+    expect(made('2026-11-09T17:13:00Z').text()).toMatch(/^Made 18:13\s*Run AI now$/)
+    expect(made('2026-11-08T17:13:00Z').text()).toMatch(/^Made Sun 8 Nov, 18:13\s*Run AI now$/)
+  })
+
   it('warns when no AI plan applies, and only informs beside one in use', () => {
     const note = (inUse: boolean) =>
       ready(plan({ ai: { inUse, running: false, canRun: true, note: 'A note.' } })).get(

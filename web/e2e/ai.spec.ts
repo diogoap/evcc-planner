@@ -55,7 +55,7 @@ test('choose AI mode, make an AI plan, and see it on the Overview', async ({ pag
 
   await page.goto('/')
   await expect(page.getByTestId('trip-plans')).toHaveText('AI mode')
-  await expect(page.getByTestId('ai-plan')).toHaveText(/^Made Mon 9 Nov, 19:00\s*Run AI now$/)
+  await expect(page.getByTestId('ai-plan')).toHaveText(/^Made 19:00\s*Run AI now$/)
   await expect(page.getByTestId('advice-ai')).toBeVisible()
   await page.getByTestId('ai-run-overview').click()
   await expect(page.getByText('AI plan made and applied')).toBeVisible()
