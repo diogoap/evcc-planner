@@ -352,7 +352,7 @@ test('send a plan to EVCC only after confirmation', async ({ page }) => {
   )
   await page.getByLabel('Plugged in').check()
   await page.getByRole('button', { name: 'Apply' }).click()
-  await expect(page.getByText('Demo car plugged in')).toBeVisible()
+  await expect(page.getByText('Demo car plugged in', { exact: true })).toBeVisible()
 
   await page.goto('/')
   await page.getByRole('button', { name: 'Send plan to EVCC' }).click()
@@ -438,7 +438,7 @@ test('automatic plans follow the car and pause for a chosen plan', async ({ page
   // Below the 42% target: at 42% or more the charge already covers it.
   await page.getByTestId('demo-soc').fill('30')
   await page.getByRole('button', { name: 'Apply' }).click()
-  await expect(page.getByText('Demo car plugged in')).toBeVisible()
+  await expect(page.getByText('Demo car plugged in', { exact: true })).toBeVisible()
 
   await page.goto('/')
   await expect(page.getByTestId('evcc-plan')).toContainText('42% by Tue 10 Nov, 07:48')
