@@ -6,6 +6,7 @@ import {
   chartSummary,
   dayRange,
   driveTitles,
+  extendTimeline,
   priceAt,
   priceSpans,
   priceStats,
@@ -82,6 +83,23 @@ describe('values at a moment', () => {
     expect(socAt(timeline, t('2026-11-09T12:00:00Z'))).toBeNull()
     expect(solarAt(data.solar, t('2026-11-10T11:00:00Z'))).toBe(2)
     expect(solarAt(data.solar, t('2026-11-10T13:00:00Z'))).toBeNull()
+  })
+
+  it('runs the SoC on flat to the end after the last trip, and without trips', () => {
+    const end = t('2026-11-14T23:00:00Z')
+    const extended = extendTimeline(timeline, end)
+    expect(extended.slice(0, timeline.length)).toEqual(timeline)
+    expect(extended[timeline.length]).toEqual({ at: '2026-11-14T23:00:00.000Z', soc: 38 })
+    expect(socAt(extended, t('2026-11-12T10:00:00Z'))).toBe(38)
+    expect(readout({ ...data, timeline: extended }, t('2026-11-12T10:00:00Z'))).toBe(
+      'Thu 12, 11:00 · SoC 38% · €0.30/kWh estimate',
+    )
+    // No trips: only now, which stays put until the end.
+    const now: TimelinePoint[] = [{ at: '2026-11-09T18:00:00Z', soc: 73, kind: 'now' }]
+    expect(extendTimeline(now, end)).toEqual([now[0], { at: '2026-11-14T23:00:00.000Z', soc: 73 }])
+    // Already at the end, or no SoC known: unchanged.
+    expect(extendTimeline(timeline, t('2026-11-10T07:20:00Z'))).toBe(timeline)
+    expect(extendTimeline([], end)).toEqual([])
   })
 
   it('uses published slots, then each later day’s estimate, and leaves gaps unknown', () => {

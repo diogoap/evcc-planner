@@ -9,6 +9,7 @@ import {
   awaySpans,
   chartSummary,
   driveTitles,
+  extendTimeline,
   priceSpans,
   readout,
   socAxis,
@@ -55,8 +56,10 @@ const from = computed(() =>
   Math.max(Math.floor(nowMs.value / 3_600_000) * 3_600_000, props.from ? Date.parse(props.from) : 0),
 )
 const to = computed(() => Date.parse(props.to))
+// The projected SoC runs on to the chart's end, also without trips.
+const timeline = computed(() => extendTimeline(props.timeline, to.value))
 const data = computed<ChartData>(() => ({
-  timeline: props.timeline,
+  timeline: timeline.value,
   blocks: props.blocks,
   slots: props.slots,
   advice: props.advice,
@@ -289,7 +292,7 @@ function socChart(canvas: HTMLCanvasElement) {
   // Zoomed in on the SoC shown when it varies little.
   const axis = socAxis(
     socValues(
-      props.timeline,
+      timeline.value,
       departures.value.filter((b) => Date.parse(b.departAt) <= to.value).map((b) => b.requiredSoc),
       props.reserve,
       from.value,
@@ -300,7 +303,7 @@ function socChart(canvas: HTMLCanvasElement) {
     {
       type: 'line',
       label: 'Projected SoC',
-      data: props.timeline.map((p) => xy(p.at, p.soc)),
+      data: timeline.value.map((p) => xy(p.at, p.soc)),
       borderColor: soc,
       backgroundColor: alpha(soc, 0.13),
       fill: 'origin',

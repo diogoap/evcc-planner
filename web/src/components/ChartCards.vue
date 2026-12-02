@@ -64,9 +64,9 @@ const adviceDays = computed(() => (props.plan.advice.enabled ? props.plan.advice
       />
       <p v-else class="muted small m-0">Shown once EVCC has read the SoC or published prices.</p>
       <p class="small muted m-0 mt-3">
-        The projected SoC charges as soon as the car is home; each departure leaves with its target. Shaded
-        prices are the planner's estimate of when the target charges (cheapest slots, solar first); EVCC picks
-        the actual slots.
+        The projected SoC charges as soon as the car is home; each departure leaves with its target, and after
+        the last trip it stays level. Shaded prices are the planner's estimate of when the target charges
+        (cheapest slots, solar first); EVCC picks the actual slots.
       </p>
     </section>
 

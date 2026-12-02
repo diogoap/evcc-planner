@@ -8,6 +8,9 @@ import type { IconName } from './icons'
 
 const ms = (v: string) => Date.parse(v)
 
+/** A point on the projected SoC line. */
+export type SocPoint = Pick<TimelinePoint, 'at' | 'soc'>
+
 export interface Span {
   start: number
   end: number
@@ -29,13 +32,23 @@ function interpolate<T>(points: T[], t: number, at: (p: T) => number, value: (p:
 }
 
 /** Projected SoC at t, on the line the chart draws. */
-export function socAt(timeline: TimelinePoint[], t: number) {
+export function socAt(timeline: SocPoint[], t: number) {
   return interpolate(
     timeline,
     t,
     (p) => ms(p.at),
     (p) => p.soc,
   )
+}
+
+/**
+ * The projected SoC line run on to the chart's end. After the last trip the
+ * planner has nothing more to charge for, so the car stays at its last SoC.
+ */
+export function extendTimeline(timeline: SocPoint[], to: number): SocPoint[] {
+  const last = timeline[timeline.length - 1]
+  if (!last || ms(last.at) >= to) return timeline
+  return [...timeline, { at: new Date(to).toISOString(), soc: last.soc }]
 }
 
 /**
@@ -63,7 +76,7 @@ export function socAxis(values: number[]) {
 
 /** The SoC values shown between from and to: the projected SoC (also at both ends), the departures' targets, and the reserve. */
 export function socValues(
-  timeline: TimelinePoint[],
+  timeline: SocPoint[],
   required: number[],
   reserve: number,
   from: number,
@@ -268,7 +281,7 @@ export function chargingWindows(slots: Rate[], from: number, to: number) {
 }
 
 export interface ChartData {
-  timeline: TimelinePoint[]
+  timeline: SocPoint[]
   blocks: Block[]
   slots: Rate[]
   advice: DayAdvice[]
@@ -302,7 +315,7 @@ const when = (t: number) => `${dayShort(localDate(t))} ${clock(t)}`
 export function chartSummary(d: ChartData, dates: string[], from: number, to: number) {
   const out: string[] = []
   const points = d.timeline.filter((p) => ms(p.at) >= from)
-  const low = points.reduce<TimelinePoint | null>((m, p) => (!m || p.soc < m.soc ? p : m), null)
+  const low = points.reduce<SocPoint | null>((m, p) => (!m || p.soc < m.soc ? p : m), null)
   if (points[0] && low) {
     out.push(`Projected SoC ${pct(points[0].soc)} now, lowest ${pct(low.soc)} at ${when(ms(low.at))}.`)
   }
