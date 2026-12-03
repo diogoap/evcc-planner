@@ -389,6 +389,35 @@ func TestAIModeKeepsTheFoundationalRules(t *testing.T) {
 	}
 }
 
+func TestAIModeKeepsTheMinimumWhenChargingAheadIsDearer(t *testing.T) {
+	// Tuesday 16:00: Wednesday's drop-off needs 42%. The AI asks for 46%,
+	// but those 4 points cost about €0.20 tonight and about €0.08 on
+	// Wednesday's sunny midday at home, which comes before the next trip
+	// that needs charging. The planner keeps 42% and says why.
+	ta := newTestAppAt(t, "", "2026-11-10T16:00:00+01:00")
+	ta.tripPlans(model.TripPlansAI)
+	ta.useAI(&fakeAI{content: strings.Replace(aiDecision, `"target_soc": 95, "trip_ids": ["T2", "T3", "T42"]`,
+		`"target_soc": 46, "trip_ids": ["T2"]`, 1)})
+	ta.checkAI()
+	if r := ta.aiStatus().Latest.Result; r.Ahead.TargetSoC != 46 {
+		t.Fatalf("the run keeps the AI's answer: %+v", r.Ahead)
+	}
+	view, err := ta.app.Service.Plan(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	tg := view.Control.Target
+	want := "The AI asked for 46%, but charging above School drop-off's own 42% before it leaves costs €0.20/kWh, " +
+		"against €0.08/kWh at home later, so the planner keeps 42%."
+	if tg.SoC != 42 || tg.MinSoC != 42 || tg.Source != "ai" || len(tg.Ahead) != 0 || tg.Reason != want {
+		t.Fatalf("target = %+v", tg)
+	}
+	ta.json("POST", "/api/demo/vehicle", map[string]any{"connected": true, "soc": 38}, http.StatusOK, nil)
+	if plan := ta.evccPlan(); plan == nil || plan.Soc != 42 {
+		t.Fatalf("EVCC plan = %+v, want the drop-off's own 42%%", plan)
+	}
+}
+
 func TestAIModeWithoutAPlanUsesTheAutomaticRules(t *testing.T) {
 	ta := newTestApp(t, "")
 	ta.pastWeek(0.40)

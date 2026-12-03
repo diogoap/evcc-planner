@@ -490,6 +490,24 @@ flowchart TD
   later day of the plan, and only today may pause cheap-grid charging; days
   outside the plan are left out. Prices, energy, and solar figures shown
   with the advice are the planner's own, never the model's.
+- **Charge ahead only when it saves money:** the target for the next
+  departure may ask for more than that trip's own minimum. The planner
+  checks the price of that extra charge each time it plans (the charge and
+  prices change after the run), with the same estimate as
+  [charge ahead](#charge-ahead-for-later-trips): the cheapest slots before
+  the departure, against the cheapest time at home after it. That later time
+  runs until the first later trip the car can't make without charging
+  (its charge is bought before it anyway), or else until the last published
+  price. When the extra costs more than the **minimum saving** (€0.05/kWh)
+  above that, and fits in it, the trip's own minimum is kept, and the trip
+  plan details say why: "The AI asked for 71%, but charging above School
+  pickup's own 19% before it leaves costs €0.95/kWh, against €0.40/kWh at
+  home later, so the planner keeps 19%." Every later trip still gets its own
+  minimum when it is next, so this never leaves a trip short. Example: at
+  70%, the AI answers 71% (the car's charge when it ran) for a pickup in the
+  afternoon peak; the extra point would cost €0.95, tonight €0.40, so the
+  target stays 19%, which the charge covers: no plan and no plug-in
+  reminder.
 - **When it runs:** when EVCC publishes prices beyond the last AI plan's
   (tomorrow's, around 14:00), when no AI plan applies (such as right after
   choosing AI mode), and after a plug-in, each switchable; at most **Runs

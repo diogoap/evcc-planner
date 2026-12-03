@@ -184,6 +184,69 @@ func TestChargeForAChosenTarget(t *testing.T) {
 		hours += s.End.Sub(s.Start).Hours()
 	}
 	near(t, "charging hours", hours, 0.20*59/(3.68*0.9), 1e-6)
+	if a.Lowered != nil {
+		t.Errorf("lowered = %+v, but the night (€0.23) is cheaper than the day (€0.31)", a.Lowered)
+	}
 	near(t, "raised to the minimum", ChargeFor(res, params, nil, aheadDefaults, 10).TargetSoC, 27, 1e-6)
 	near(t, "at most full", ChargeFor(res, params, nil, aheadDefaults, 120).TargetSoC, 100, 1e-6)
+}
+
+func TestChargeForKeepsTheMinimumWhenAheadIsDearer(t *testing.T) {
+	// The same 50%, but the night costs €0.45: charging the extra 20 points
+	// before the school run (from €0.40 at 21:30) is dearer than at home
+	// before Utrecht (€0.31), which needs charging then anyway.
+	res := exampleResult(t, at(9, 21, 30))
+	a := ChargeFor(res, params, prices(0.45, at(11, 0, 0), nil), aheadDefaults, 50)
+	near(t, "target", a.TargetSoC, 27, 1e-6)
+	if a.Lowered == nil {
+		t.Fatal("not lowered")
+	}
+	near(t, "lowered from", a.Lowered.FromSoC, 50, 1e-6)
+	near(t, "price later", a.Lowered.PriceLater, 0.31, 1e-9)
+	if a.Lowered.PriceAhead < 0.40 || a.Lowered.PriceAhead > 0.45 {
+		t.Errorf("price ahead = %.3f, want between €0.40 and €0.45", a.Lowered.PriceAhead)
+	}
+	if len(a.Charging) != 0 {
+		t.Errorf("charging = %+v, but 30%% covers the school run's 27%%", a.Charging)
+	}
+}
+
+func TestChargeForDropsChargeNoTripNeedsAtAPeak(t *testing.T) {
+	// At 70% the car covers every trip. AI mode asked for 71% by the 15:00
+	// pickup: that point would cost €0.95 now, while tonight costs €0.40
+	// and nothing needs it before then. The pickup's own 21% is kept, which
+	// the charge covers, so nothing is charged at the peak.
+	from := at(9, 13, 0)
+	res := Plan(from, params, SoC{Percent: 70, Known: true, ObservedAt: from}, []Trip{
+		{Key: "pickup", DepartAt: at(9, 15, 0), ReturnAt: at(9, 16, 0), DistanceKm: km(6)},
+		{Key: "sports", DepartAt: at(9, 19, 0), ReturnAt: at(9, 21, 0), DistanceKm: km(9)},
+		{Key: "school", DepartAt: at(10, 7, 45), ReturnAt: at(10, 8, 45), DistanceKm: km(6)},
+	})
+	var slots []Slot
+	for t := at(9, 13, 0); t.Before(at(11, 0, 0)); t = t.Add(15 * time.Minute) {
+		p := 0.40
+		if h := t.Hour(); h >= 7 && h < 21 {
+			p = 0.95
+		}
+		slots = append(slots, Slot{Start: t, End: t.Add(15 * time.Minute), Price: p})
+	}
+	a := ChargeFor(res, params, slots, aheadDefaults, 71)
+	near(t, "target", a.TargetSoC, 21, 1e-6)
+	if a.Lowered == nil {
+		t.Fatal("not lowered")
+	}
+	near(t, "price ahead", a.Lowered.PriceAhead, 0.95, 1e-9)
+	near(t, "price later", a.Lowered.PriceLater, 0.40, 1e-9)
+	if len(a.Charging) != 0 {
+		t.Errorf("charging = %+v, want none", a.Charging)
+	}
+	// With a cheap early afternoon the AI's point is bought before the pickup.
+	for i := range slots {
+		if slots[i].Start.Before(at(9, 14, 0)) {
+			slots[i].Price = 0.30
+		}
+	}
+	if a := ChargeFor(res, params, slots, aheadDefaults, 71); a.TargetSoC != 71 || a.Lowered != nil {
+		t.Errorf("cheap afternoon: target %.0f, lowered %+v; want 71 and not lowered", a.TargetSoC, a.Lowered)
+	}
 }

@@ -953,7 +953,8 @@ func (s *Service) applyAI(view *PlanView, result planner.Result) error {
 	}
 	settings := view.Settings
 	params := planParams(settings)
-	ap := planner.AheadParams{HouseholdKW: settings.HouseholdKW, SolarTaxSaving: settings.SolarTaxSaving}
+	ap := planner.AheadParams{HouseholdKW: settings.HouseholdKW, SolarTaxSaving: settings.SolarTaxSaving,
+		MinSaving: settings.ChargeAheadMinSaving}
 
 	if t := view.Control.Target; t != nil {
 		switch {
@@ -967,7 +968,15 @@ func (s *Service) applyAI(view *PlanView, result planner.Result) error {
 			nt.SoC = max(t.MinSoC, int(math.Min(100, math.Ceil(a.TargetSoC-1e-6))))
 			nt.Ahead, nt.SavingEUR, nt.Charging, nt.HorizonEnd = []AheadView{}, 0, []evcc.Rate{}, nil
 			nt.Source, nt.Reason = "ai", res.Ahead.Reason
+			if l := a.Lowered; l != nil {
+				nt.Reason = fmt.Sprintf("The AI asked for %d%%, but charging above %s's own %d%% before it leaves costs %s/kWh, "+
+					"against %s/kWh at home later, so the planner keeps %d%%.",
+					int(math.Ceil(l.FromSoC-1e-6)), t.Title, t.MinSoC, priceText(l.PriceAhead), priceText(l.PriceLater), nt.SoC)
+			}
 			for _, id := range res.Ahead.TripIDs {
+				if a.Lowered != nil {
+					break // the later trips are no longer charged ahead
+				}
 				for _, b := range view.Blocks {
 					if b.TripKeys[0] == run.Trips[id] {
 						nt.Ahead = append(nt.Ahead, AheadView{TripKey: b.TripKeys[0], Title: b.FirstTitle, DepartAt: b.DepartAt,

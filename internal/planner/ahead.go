@@ -51,6 +51,19 @@ type Ahead struct {
 	// its price minus the tax saving. Empty with an unknown SoC.
 	Charging   []Slot
 	HorizonEnd time.Time
+	// Lowered is set when a target chosen elsewhere (AI mode) was lowered
+	// to the departure's own, because its extra charge costs more before
+	// the departure than at home later (see ChargeFor).
+	Lowered *Lowered
+}
+
+// Lowered says why ChargeFor kept the departure's own target instead of
+// the chosen one: the extra charge's EUR/kWh before the next departure and
+// at home after it.
+type Lowered struct {
+	FromSoC    float64
+	PriceAhead float64
+	PriceLater float64
 }
 
 // unit is charging capacity in part of a slot from one source.
@@ -124,21 +137,45 @@ func (w *window) clone() *window {
 // take uses the cheapest capacity for points SoC points and returns its
 // cost in EUR, or ok false when the window is too short.
 func (w *window) take(points float64, p Params) (eur float64, ok bool) {
+	eur, taken := w.takeUpTo(points, p)
+	return eur, points-taken <= 1e-6
+}
+
+// takeUpTo is take that uses what the window has when it is too short,
+// and also returns the SoC points it took.
+func (w *window) takeUpTo(points float64, p Params) (eur, taken float64) {
 	for i := range w.units {
-		if points <= eps {
+		if points-taken <= eps {
 			break
 		}
 		u := &w.units[i]
-		n := math.Min(u.pct, points)
+		n := math.Min(u.pct, points-taken)
 		if n <= 0 {
 			continue
 		}
 		u.pct -= n
 		w.used[u.slot] += n
-		points -= n
+		taken += n
 		eur += n / 100 * p.CapacityKWh / (p.EfficiencyPct / 100) * u.cost
 	}
-	return eur, points <= 1e-6
+	return eur, taken
+}
+
+// join adds o's capacity to w, keeping it cheapest first.
+func (w *window) join(o *window) {
+	for _, u := range o.units {
+		u.slot += len(w.slots)
+		w.units = append(w.units, u)
+	}
+	w.slots = append(w.slots, o.slots...)
+	w.cap = append(w.cap, o.cap...)
+	w.used = append(w.used, o.used...)
+	sort.SliceStable(w.units, func(a, b int) bool { return w.units[a].cost < w.units[b].cost })
+}
+
+// kwh is the energy from the wall for points SoC points.
+func kwh(points float64, p Params) float64 {
+	return points / 100 * p.CapacityKWh / (p.EfficiencyPct / 100)
 }
 
 // charging lists the used part of each slot, in time order.
@@ -190,12 +227,18 @@ func ChargeAhead(res Result, p Params, slots []Slot, ap AheadParams) Ahead {
 // ChargeFor is the next departure's charge for a target chosen elsewhere
 // (AI mode): at least the departure's own target, at most 100%, with the
 // planner's estimate of its cheapest slots before the departure, as in
-// ChargeAhead.
+// ChargeAhead. Charge above the departure's own target (and the current
+// charge) is only bought before the departure when that is not clearly
+// dearer: when it costs more than the minimum saving above the cheapest
+// time at home after the departure (see laterHome), the departure's own
+// target is kept and Lowered says why. Every later trip still gets its own
+// target when it is next, so charging later never leaves it short.
 func ChargeFor(res Result, p Params, slots []Slot, ap AheadParams, target float64) Ahead {
 	if res.Next < 0 || res.Next >= len(res.Blocks) {
 		return Ahead{}
 	}
 	next := res.Blocks[res.Next]
+	own := math.Min(next.RequiredSoC, 100)
 	out := Ahead{TargetSoC: math.Min(math.Max(next.RequiredSoC, target), 100)}
 	if len(slots) == 0 || next.StartSoC == nil || next.ChargeFrom == nil {
 		return out
@@ -203,9 +246,51 @@ func ChargeFor(res Result, p Params, slots []Slot, ap AheadParams, target float6
 	sorted := append([]Slot(nil), slots...)
 	sort.Slice(sorted, func(i, j int) bool { return sorted[i].Start.Before(sorted[j].Start) })
 	out.HorizonEnd = sorted[len(sorted)-1].End
+	start := *next.StartSoC
 	before := newWindow(sorted, *next.ChargeFrom, next.DepartAt.Add(-p.ChargeBuffer), p, ap)
-	before.take(math.Max(0, out.TargetSoC-*next.StartSoC), p)
+	before.take(math.Max(0, own-start), p)
+	if extra := out.TargetSoC - math.Max(start, own); extra > eps {
+		ahead := before.clone()
+		eurAhead, taken := ahead.takeUpTo(extra, p)
+		later := laterHome(res, p, sorted, ap, math.Max(start, own))
+		eurLater, fits := later.take(taken, p)
+		k := kwh(taken, p)
+		if taken > eps && fits && eurAhead/k > eurLater/k+ap.MinSaving+1e-9 {
+			out.Lowered = &Lowered{FromSoC: out.TargetSoC, PriceAhead: eurAhead / k, PriceLater: eurLater / k}
+			out.TargetSoC = own
+		} else {
+			before = ahead
+		}
+	}
 	out.Charging = before.charging()
+	return out
+}
+
+// laterHome is the charging capacity at home after the next departure, in
+// which charge above its target could be bought instead of before it:
+// until the first later trip whose own target the car, leaving the next
+// departure with leave SoC, would not have without charging (that
+// charging happens before it anyway), else until the last published price.
+func laterHome(res Result, p Params, sorted []Slot, ap AheadParams, leave float64) *window {
+	out := &window{}
+	soc := leave
+	for k := res.Next; k < len(res.Blocks); k++ {
+		b := res.Blocks[k]
+		soc -= b.EnergyPct
+		if b.EndsAway {
+			break
+		}
+		end := sorted[len(sorted)-1].End
+		needs := false
+		if k+1 < len(res.Blocks) {
+			end = res.Blocks[k+1].DepartAt.Add(-p.ChargeBuffer)
+			needs = soc < res.Blocks[k+1].RequiredSoC-eps
+		}
+		out.join(newWindow(sorted, b.ReturnAt, end, p, ap))
+		if needs || !end.Before(sorted[len(sorted)-1].End) {
+			break
+		}
+	}
 	return out
 }
 
@@ -238,30 +323,22 @@ func (out *Ahead) addLater(res Result, p Params, sorted []Slot, ap AheadParams, 
 		}
 		later := &window{}
 		for k := res.Next; k < j; k++ {
-			w := newWindow(sorted, res.Blocks[k].ReturnAt, res.Blocks[k+1].DepartAt.Add(-p.ChargeBuffer), p, ap)
-			later.slots = append(later.slots, w.slots...)
-			for _, u := range w.units {
-				u.slot += len(later.cap)
-				later.units = append(later.units, u)
-			}
-			later.cap = append(later.cap, w.cap...)
-			later.used = append(later.used, w.used...)
+			later.join(newWindow(sorted, res.Blocks[k].ReturnAt, res.Blocks[k+1].DepartAt.Add(-p.ChargeBuffer), p, ap))
 		}
-		sort.SliceStable(later.units, func(a, b int) bool { return later.units[a].cost < later.units[b].cost })
 		costLater, fits := later.take(add, p)
 
-		kwh := add / 100 * p.CapacityKWh / (p.EfficiencyPct / 100)
-		t := AheadTrip{Block: j, EnergyPct: add, GridKWh: kwh, PriceAhead: costAhead / kwh, Later: fits}
+		grid := kwh(add, p)
+		t := AheadTrip{Block: j, EnergyPct: add, GridKWh: grid, PriceAhead: costAhead / grid, Later: fits}
 		margin := ap.MinSaving
 		if ap.Keep[b.TripKeys[0]] {
 			margin = 0
 		}
 		if fits {
-			t.PriceLater = costLater / kwh
+			t.PriceLater = costLater / grid
 			if t.PriceAhead+margin > t.PriceLater+1e-9 {
 				break
 			}
-			t.SavingEUR = (t.PriceLater - t.PriceAhead) * kwh
+			t.SavingEUR = (t.PriceLater - t.PriceAhead) * grid
 		}
 		before = ahead
 		out.TargetSoC = cover
