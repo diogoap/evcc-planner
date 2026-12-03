@@ -99,6 +99,11 @@ const screens: Screen[] = [
     open: async (page) => {
       await aiMode(page)
       await page.goto('/')
+      // On phones the AI plan's row is under the car card's Details (open
+      // already the second time: the choice is remembered).
+      const details = page.getByTestId('ready-details')
+      if (page.viewportSize()!.width <= 640 && (await details.getAttribute('aria-expanded')) === 'false')
+        await details.click()
       await expect(page.getByTestId('ai-plan')).toBeVisible()
     },
   },

@@ -45,6 +45,8 @@ test('filter, export, and see external API usage', async ({ page, request, isMob
   })
 
   await page.goto('/')
+  // On phones the plan's history is under the car card's Details.
+  if (isMobile) await page.getByTestId('ready-details').click()
   await page.getByTestId('plan-history').click()
   await expect(page.getByTestId('subject-filter')).toContainText('History of the EVCC plan')
   const sent = page.locator('li.activity').first()

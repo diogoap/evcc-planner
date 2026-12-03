@@ -19,7 +19,7 @@ async function openSettings(page: Page, tab: string) {
   await page.getByRole('link', { name: tab, exact: true }).click()
 }
 
-test('choose AI mode, make an AI plan, and see it on the Overview', async ({ page }) => {
+test('choose AI mode, make an AI plan, and see it on the Overview', async ({ page, isMobile }) => {
   await openSettings(page, 'Planning')
   await page.getByTestId('trip-plans-ai').check()
   await page.getByRole('button', { name: 'Save settings' }).click()
@@ -57,6 +57,8 @@ test('choose AI mode, make an AI plan, and see it on the Overview', async ({ pag
   await expect(page.getByTestId('trip-plans')).toHaveText('AI mode')
   await expect(page.getByTestId('ai-plan')).toHaveText(/^Made 19:00\s*Run AI now$/)
   await expect(page.getByTestId('advice-ai')).toBeVisible()
+  // On phones the AI plan's row is under the car card's Details.
+  if (isMobile) await page.getByTestId('ready-details').click()
   await page.getByTestId('ai-run-overview').click()
   await expect(page.getByText('AI plan made and applied')).toBeVisible()
   await page.screenshot({ path: test.info().outputPath('overview-ai.png'), fullPage: true })

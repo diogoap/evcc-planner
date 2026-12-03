@@ -23,7 +23,7 @@ Demo mode (`make dev`) on Monday 9 November 2026 at 19:00, with sample data.
   </tr>
   <tr>
     <td><img src="docs/screenshots/overview-desktop.png" alt="Overview on a desktop: the car at 38% on a gauge, plug in by 06:36 for tomorrow 07:48, Monday's advice, the next seven days, and the charts"></td>
-    <td><img src="docs/screenshots/overview-phone.png" alt="Overview on a phone: the charge gauge and the next departure"></td>
+    <td><img src="docs/screenshots/overview-phone.png" alt="Overview on a phone: the car at 38% on a charge bar, plug in by 06:36 for tomorrow 07:48, and the next seven days"></td>
   </tr>
   <tr>
     <td colspan="2"><strong>Trips</strong>: each day's trips from the calendar, recurring schedules, and one-off trips, with their route, distance, energy, and the charge each departure needs.</td>

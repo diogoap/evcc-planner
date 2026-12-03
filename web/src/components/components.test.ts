@@ -1,10 +1,12 @@
 import { flushPromises, mount, RouterLinkStub } from '@vue/test-utils'
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { AuditEvent, Block, Day, Plan, SendOption, SoCView, Status, Trip } from '../api/types'
+import { layout } from '../layout'
 import ActivityItem from './ActivityItem.vue'
 import InfoTip from './InfoTip.vue'
 import ModalDialog from './ModalDialog.vue'
 import SendPlanButton from './SendPlanButton.vue'
+import SocBar from './SocBar.vue'
 import SocGauge from './SocGauge.vue'
 import ReadyCard from './ReadyCard.vue'
 import TripRow from './TripRow.vue'
@@ -388,6 +390,117 @@ describe('ReadyCard', () => {
     const note = info.get('[data-testid=trip-plan-details] [data-testid=ai-plan-note]')
     expect(note.classes()).not.toContain('text-warn')
     expect(note.text()).toBe('A note.')
+  })
+})
+
+// Phones (the bottom bar showing): a short card.
+describe('ReadyCard on phones', () => {
+  beforeEach(() => {
+    layout.compact = true
+    localStorage.clear()
+  })
+  afterEach(() => {
+    layout.compact = false
+    localStorage.clear()
+  })
+  // Hidden by v-show, itself or a row it is in.
+  const hidden = (w: ReturnType<typeof ready>, selector: string) =>
+    !!w.get(selector).element.closest('[style*="display: none"]')
+
+  it('shows the charge as a bar under the SoC, and the next departure as one row that opens its trips', () => {
+    const w = ready(plan())
+    expect(w.find('.gauge').exists()).toBe(false)
+    expect(w.get('[data-testid=soc-bar]').attributes('aria-label')).toBe(
+      'State of charge 38%; the next departure needs 42%',
+    )
+    expect(w.get('[data-testid=soc]').text()).toBe('38%')
+    expect(w.get('[data-testid=soc-range]').text()).toBe('122 km range')
+    expect(w.get('[data-testid=next-needs]').text()).toBe('needs 42%')
+    const link = w.findAllComponents(RouterLinkStub).find((l) => l.attributes('data-testid') === 'next-link')!
+    expect(link.props('to')).toEqual({ path: '/trips', hash: '#day-2026-11-10' })
+    expect(link.text()).toContain('Plug in by 06:36 for tomorrow 07:48')
+    expect(link.text()).toContain('2.3 kWh to charge, about 42 min')
+    expect(w.text()).not.toContain('View trips')
+    // Without a trip there is nothing to open.
+    const none = ready(plan({ next: null }))
+    expect(none.find('[data-testid=next-link]').exists()).toBe(false)
+    expect(none.text()).toContain('Add a trip')
+  })
+
+  it('keeps the plan rows behind Details, remembered on this device', async () => {
+    const w = ready(plan(), {
+      ...status,
+      plan: { soc: 60, time: '2026-11-10T06:48:00Z', setByPlanner: true },
+    })
+    const button = w.get('[data-testid=ready-details]')
+    expect(button.attributes('aria-expanded')).toBe('false')
+    expect(button.attributes('aria-controls')).toBe(w.get('dl').attributes('id'))
+    expect(hidden(w, 'dl')).toBe(true)
+    await button.trigger('click')
+    expect(button.attributes('aria-expanded')).toBe('true')
+    expect(hidden(w, '[data-testid=evcc-plan]')).toBe(false)
+    expect(w.get('[data-testid=evcc-plan]').text()).toBe('60% by Tue 10 Nov, 07:48 · Set by planner')
+    // The plan's history at the end of its row, not beside Send plan.
+    expect(w.get('.evcc-row [data-testid=plan-history]').text()).toBe('History')
+    expect(w.findAll('[data-testid=plan-history]')).toHaveLength(1)
+    expect(localStorage.getItem('evcc-planner.ready-details')).toBe('open')
+    expect(hidden(ready(plan()), '[data-testid=energy-now]')).toBe(false)
+  })
+
+  it('keeps a paused plan with Resume and a warning that no AI plan applies in view', async () => {
+    const w = ready(
+      plan({
+        control: {
+          mode: 'automatic',
+          paused: true,
+          pausedPlan: { soc: 60, time: '2026-11-10T06:48:00Z' },
+          target: null,
+        },
+        ai: { inUse: false, running: false, canRun: true, note: 'No AI plan applies.' },
+      }),
+    )
+    expect(hidden(w, '[data-testid=trip-plans]')).toBe(false)
+    expect(hidden(w, '[data-testid=control-detail]')).toBe(false)
+    expect(hidden(w, '[data-testid=ai-plan-note]')).toBe(false)
+    expect(hidden(w, '[data-testid=evcc-plan]')).toBe(true)
+    expect(hidden(w, '[data-testid=energy-now]')).toBe(true)
+    expect(w.findAll('[data-testid=resume]')).toHaveLength(1)
+    await w.get('[data-testid=resume]').trigger('click')
+    expect(w.emitted('resume')).toHaveLength(1)
+  })
+
+  it('shows the climate badge only while climate is on', () => {
+    const since = '2026-11-10T06:33:00Z'
+    const off = ready(plan(), { ...status, climate: { mode: 'off', action: 'off', currentC: 10, since } })
+    expect(off.find('[data-testid=climate]').exists()).toBe(false)
+    const heating = ready(plan(), {
+      ...status,
+      climate: { mode: 'heat', action: 'heating', currentC: 10, since },
+    })
+    expect(heating.get('[data-testid=climate]').text()).toBe('Heating')
+  })
+})
+
+describe('SocBar', () => {
+  const bar = (props: Partial<InstanceType<typeof SocBar>['$props']>) =>
+    mount(SocBar, { props: { percent: 38, label: 'SoC', ...props } })
+
+  it('fills up to the SoC, with the part still to charge in the ready tone and a tick at the target', () => {
+    const w = bar({ target: 42, tone: 'bad' })
+    expect(w.attributes('role')).toBe('img')
+    expect(w.get('.bar-fill').attributes('style')).toContain('width: 38%')
+    expect(w.get('.bar-need').attributes('style')).toContain('width: 42%')
+    expect(w.get('.bar-need').classes()).toContain('need-bad')
+    expect(w.get('.bar-tick').attributes('style')).toContain('left: 42%')
+  })
+
+  it('draws no part to charge when covered, and only the track while unknown', () => {
+    expect(bar({ percent: 70, target: 42 }).find('.bar-need').exists()).toBe(false)
+    const unknown = bar({ percent: null, target: 42 })
+    expect(unknown.find('.bar-fill').exists()).toBe(false)
+    expect(unknown.find('.bar-need').exists()).toBe(false)
+    expect(unknown.classes()).toContain('unknown')
+    expect(bar({ percent: 140 }).get('.bar-fill').attributes('style')).toContain('width: 100%')
   })
 })
 

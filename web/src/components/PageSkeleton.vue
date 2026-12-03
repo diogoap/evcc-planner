@@ -18,8 +18,9 @@ defineProps<{ kind: 'overview' | 'list' | 'form' }>()
             <span class="skeleton sk-line w50" />
           </div>
         </div>
-        <span class="skeleton sk-line w85" />
-        <span class="skeleton sk-line w60" />
+        <span class="skeleton sk-line w85 sk-wide" />
+        <span class="skeleton sk-line w60 sk-wide" />
+        <span class="skeleton sk-action" />
       </div>
       <div class="sk-week">
         <span v-for="i in 7" :key="i" class="skeleton sk-tile" />
@@ -97,14 +98,33 @@ defineProps<{ kind: 'overview' | 'list' | 'form' }>()
   width: 80%;
 }
 
-@media (max-width: 560px) {
+/* Phones: the short card, with the SoC as a bar over the next departure
+   and a row of buttons (the plan's rows are behind Details). */
+.sk-action {
+  display: none;
+  height: var(--touch);
+  border-radius: var(--radius-pill);
+}
+
+@media (max-width: 640px) {
   .sk-hero {
-    gap: var(--space-3);
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--space-4);
   }
 
   .sk-gauge {
-    width: 112px;
-    height: 112px;
+    width: 100%;
+    height: 10px;
+    border-radius: var(--radius-pill);
+  }
+
+  .sk-wide {
+    display: none;
+  }
+
+  .sk-action {
+    display: block;
   }
 }
 

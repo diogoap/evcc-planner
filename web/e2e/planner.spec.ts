@@ -44,6 +44,37 @@ test('overview shows status, the next departure, and seven days', async ({ page,
   await shot(page, 'overview')
 })
 
+test('on phones the car card is short: the plan rows open with Details, remembered', async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(!isMobile, 'The short car card is for phones')
+  await page.goto('/')
+  // The charge as a bar under the SoC, with the next target beside it.
+  await expect(page.getByTestId('soc-bar')).toHaveAttribute(
+    'aria-label',
+    'State of charge 38%; the next departure needs 42%',
+  )
+  await expect(page.getByTestId('next-target')).toHaveText('42%')
+  const details = page.getByTestId('ready-details')
+  await expect(details).toHaveAttribute('aria-expanded', 'false')
+  await expect(page.getByTestId('evcc-plan')).toBeHidden()
+  await expect(page.getByTestId('energy-now')).toBeHidden()
+  await details.click()
+  await expect(details).toHaveAttribute('aria-expanded', 'true')
+  await expect(page.getByTestId('trip-plans')).toHaveText('Automatic')
+  await expect(page.getByTestId('evcc-plan')).toHaveText('None')
+  await expect(page.getByTestId('energy-now')).toBeVisible()
+  await shot(page, 'overview-details')
+  // Remembered on this device.
+  await page.reload()
+  await expect(page.getByTestId('evcc-plan')).toBeVisible()
+  // The next departure opens its day on the Trips page.
+  await page.getByTestId('next-link').click()
+  await expect(page).toHaveURL(/\/trips#day-2026-11-10$/)
+  await expect(page.getByTestId('trip-recurring:1:2026-11-10')).toBeVisible()
+})
+
 test('the week and the chart show fewer days on request; the advice still covers all seven', async ({
   page,
   isMobile,
@@ -375,7 +406,7 @@ test('send a plan to EVCC only after confirmation', async ({ page }) => {
   await expect(page.getByTestId('evcc-plan')).toContainText('Set by planner')
 })
 
-test('send a plan covering more days from the menu', async ({ page, request }) => {
+test('send a plan covering more days from the menu', async ({ page, request, isMobile }) => {
   await page.goto('/')
   const more = page.getByRole('button', { name: 'More plans: cover more days' })
   await more.click()
@@ -407,6 +438,8 @@ test('send a plan covering more days from the menu', async ({ page, request }) =
   ).toBeVisible()
   await expect(page.getByTestId('evcc-plan')).toContainText('67% by Tue 10 Nov, 07:48')
 
+  // On phones the plan's history is under the car card's Details.
+  if (isMobile) await page.getByTestId('ready-details').click()
   await page.getByTestId('plan-history').click()
   await expect(page.locator('li.activity').first()).toContainText(
     'Sent plan 67% by Tue 10 Nov, 07:48 to EVCC, covering trips through Wed 11 Nov',
@@ -424,7 +457,7 @@ test('send a plan covering more days from the menu', async ({ page, request }) =
   await expect(page.getByRole('dialog')).toContainText('The current charge already covers these trips')
 })
 
-test('automatic plans follow the car and pause for a chosen plan', async ({ page }) => {
+test('automatic plans follow the car and pause for a chosen plan', async ({ page, isMobile }) => {
   await page.goto('/')
   await expect(page.getByTestId('trip-plans')).toHaveText('Automatic')
   await expect(page.getByTestId('control-detail')).toHaveText(
@@ -443,6 +476,7 @@ test('automatic plans follow the car and pause for a chosen plan', async ({ page
   await page.goto('/')
   await expect(page.getByTestId('evcc-plan')).toContainText('42% by Tue 10 Nov, 07:48')
   await expect(page.getByTestId('evcc-plan')).toContainText('Set by planner')
+  if (isMobile) await page.getByTestId('ready-details').click()
   await page.getByTestId('plan-history').click()
   const sent = page.locator('li.activity').first()
   await expect(sent).toContainText('Car plugged in: sent plan 42% by Tue 10 Nov, 07:48 to EVCC')
