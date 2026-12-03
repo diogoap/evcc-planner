@@ -3,8 +3,9 @@ import { onBeforeUnmount, ref, useId } from 'vue'
 import AppIcon from './AppIcon.vue'
 
 // An info button whose details show while hovered, or after a click or tap
-// until Escape, a second click, or a click elsewhere.
-defineProps<{ label: string }>()
+// until Escape, a second click, or a click elsewhere. Large: a bigger icon
+// for the end of a row, its right edge on the row's edge.
+const props = defineProps<{ label: string; large?: boolean }>()
 
 const root = ref<HTMLElement | null>(null)
 const button = ref<HTMLButtonElement | null>(null)
@@ -15,13 +16,15 @@ const panelLeft = ref(0)
 const panelWidth = ref(360)
 let leaveTimer: ReturnType<typeof setTimeout> | undefined
 
-// Under the button, kept 16px inside the screen.
+// Under the button, kept 16px inside the screen: from its left edge, or
+// (large, at the end of a row) to its right edge.
 function place() {
   const box = root.value?.getBoundingClientRect()
   if (!box) return
   const vw = document.documentElement.clientWidth
   panelWidth.value = Math.min(360, vw - 32)
-  const left = Math.min(Math.max(box.left, 16), vw - 16 - panelWidth.value)
+  const start = props.large ? box.right - panelWidth.value : box.left
+  const left = Math.min(Math.max(start, 16), vw - 16 - panelWidth.value)
   panelLeft.value = left - box.left
 }
 
@@ -71,6 +74,7 @@ onBeforeUnmount(() => {
     <button
       ref="button"
       class="info-tip-btn"
+      :class="{ large }"
       type="button"
       :aria-label="label"
       :aria-expanded="hovered || pinned"
@@ -134,6 +138,25 @@ onBeforeUnmount(() => {
     width: var(--touch);
     height: var(--touch);
     margin: -12px -8px;
+  }
+}
+
+.info-tip-btn.large {
+  width: 32px;
+  height: 32px;
+  margin: -6px -6px -6px 0;
+}
+
+.info-tip-btn.large .icon {
+  width: 20px;
+  height: 20px;
+}
+
+@media (pointer: coarse) {
+  .info-tip-btn.large {
+    width: var(--touch);
+    height: var(--touch);
+    margin: -12px -12px -12px 0;
   }
 }
 

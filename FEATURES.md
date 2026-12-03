@@ -93,7 +93,7 @@ notifications is in [AUTOMATION.md](AUTOMATION.md).
 
 ## Screens
 
-- **Overview:** a "will the car be ready?" card, the week (tiles or a list, 3–7 days), the day's advice, and the charts (published prices, SoC over prices, price history). The card shows the charge on a gauge, with the part the next trip still needs in its status colour and a mark at its target. An info button beside the trip plans' mode shows the details: the later trips the target includes, the AI's reason, and whether advice plans are created automatically.
+- **Overview:** a "will the car be ready?" card, the week (tiles or a list, 3–7 days), the day's advice, and the charts (published prices, SoC over prices, price history). The card shows the charge on a gauge, with the part the next trip still needs in its status colour and a mark at its target. An info button at the end of the trip plans row shows the details: the later trips the target includes, the AI's reason, a note about the AI plan in use (such as being made for another trip), and whether advice plans are created automatically. A warning that no AI plan applies stays in view.
 - The SoC and prices chart zooms in on the SoC when it varies less than 50 points over the days shown (for example 10–40%); otherwise it shows 0–100%.
 - The projected SoC runs to the end of the chart: after the last trip, or without trips, it stays level.
 - A warning line at the top of the Overview while a connection has a problem (EVCC, Home Assistant, a calendar, Google Routes, a forecast, phone notifications): what went wrong, when it last worked, and a link to Settings → Connections. Google Routes reports how its last lookup went. Only in the app, never on the phone.

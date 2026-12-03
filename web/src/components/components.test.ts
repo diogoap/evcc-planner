@@ -2,6 +2,7 @@ import { flushPromises, mount, RouterLinkStub } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
 import type { AuditEvent, Block, Day, Plan, SendOption, SoCView, Status, Trip } from '../api/types'
 import ActivityItem from './ActivityItem.vue'
+import InfoTip from './InfoTip.vue'
 import ModalDialog from './ModalDialog.vue'
 import SendPlanButton from './SendPlanButton.vue'
 import SocGauge from './SocGauge.vue'
@@ -367,21 +368,42 @@ describe('ReadyCard', () => {
     expect(ready(plan()).find('[data-testid=trip-plan-details]').exists()).toBe(false)
   })
 
-  it('says when the AI plan was made: the time alone today, else the day too', () => {
+  it('says when the AI plan was made, short enough for Run AI now beside it', () => {
     const made = (runAt: string) =>
       ready(plan({ ai: { inUse: true, running: false, canRun: true, runAt } })).get('[data-testid=ai-plan]')
     expect(made('2026-11-09T17:13:00Z').text()).toMatch(/^Made 18:13\s*Run AI now$/)
-    expect(made('2026-11-08T17:13:00Z').text()).toMatch(/^Made Sun 8 Nov, 18:13\s*Run AI now$/)
+    expect(made('2026-11-08T17:13:00Z').text()).toMatch(/^Made Sun 18:13\s*Run AI now$/)
+    expect(made('2026-11-03T17:13:00Z').text()).toMatch(/^Made Tue 18:13\s*Run AI now$/)
+    expect(made('2026-11-01T17:13:00Z').text()).toMatch(/^Made Sun 1 Nov, 18:13\s*Run AI now$/)
   })
 
-  it('warns when no AI plan applies, and only informs beside one in use', () => {
-    const note = (inUse: boolean) =>
-      ready(plan({ ai: { inUse, running: false, canRun: true, note: 'A note.' } })).get(
-        '[data-testid=ai-plan-note]',
-      )
-    expect(note(false).classes()).toContain('text-warn')
-    expect(note(true).classes()).not.toContain('text-warn')
-    expect(note(true).text()).toBe('A note.')
+  it('warns in view when no AI plan applies, and keeps a note about one in use in the details', () => {
+    const card = (inUse: boolean) =>
+      ready(plan({ ai: { inUse, running: false, canRun: true, note: 'A note.' } }))
+    const warning = card(false)
+    expect(warning.get('[data-testid=ai-plan] [data-testid=ai-plan-note]').classes()).toContain('text-warn')
+    expect(warning.find('[data-testid=trip-plan-details]').exists()).toBe(false)
+    const info = card(true)
+    expect(info.find('[data-testid=ai-plan] [data-testid=ai-plan-note]').exists()).toBe(false)
+    const note = info.get('[data-testid=trip-plan-details] [data-testid=ai-plan-note]')
+    expect(note.classes()).not.toContain('text-warn')
+    expect(note.text()).toBe('A note.')
+  })
+})
+
+describe('InfoTip', () => {
+  // Opens the details of a button at 600–628px on a 1280px wide screen.
+  async function open(large: boolean) {
+    Object.defineProperty(document.documentElement, 'clientWidth', { value: 1280, configurable: true })
+    const w = mount(InfoTip, { props: { label: 'Details', large }, slots: { default: 'Text' } })
+    w.element.getBoundingClientRect = () => ({ left: 600, right: 628 }) as DOMRect
+    await w.get('button').trigger('click')
+    return w.get('.info-tip-panel').attributes('style')
+  }
+
+  it('opens under the button from its left edge, or a large one (at the end of a row) to its right edge', async () => {
+    expect(await open(false)).toContain('left: 0px; width: 360px')
+    expect(await open(true)).toContain('left: -332px; width: 360px')
   })
 })
 

@@ -99,23 +99,12 @@ defineProps<{ kind: 'overview' | 'list' | 'form' }>()
 
 @media (max-width: 560px) {
   .sk-hero {
-    gap: var(--space-4);
-  }
-
-  .sk-gauge {
-    width: 128px;
-    height: 128px;
-  }
-}
-
-@media (max-width: 400px) {
-  .sk-hero {
     gap: var(--space-3);
   }
 
   .sk-gauge {
-    width: 108px;
-    height: 108px;
+    width: 112px;
+    height: 112px;
   }
 }
 

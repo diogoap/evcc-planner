@@ -4,7 +4,7 @@ import { RouterLink } from 'vue-router'
 import type { Plan, SendOption, SoCSource, Status } from '../api/types'
 import { historyLink } from '../lib/activity'
 import { climateLine, temp } from '../lib/climate'
-import { ago, clock, dateTime, duration, km, kw, kwh, localDate, pct, price } from '../lib/format'
+import { ago, clock, dateTime, dayShort, duration, km, kw, kwh, localDate, pct, price } from '../lib/format'
 import {
   aheadText,
   blockLabel,
@@ -102,11 +102,20 @@ const ahead = computed(() =>
 )
 const aiTarget = computed(() => props.plan.control.target?.source === 'ai' && !props.plan.control.paused)
 const aiReason = computed(() => (aiTarget.value ? props.plan.control.target?.reason : '') || '')
+// A note about the AI plan in use (say, it was made for another trip).
+const aiInfo = computed(() => (props.plan.ai?.inUse && props.plan.ai.note) || '')
 // Kept behind the info button so the card stays short, also in AI mode.
-const details = computed(() => ahead.value.length > 0 || !!aiReason.value || props.plan.advice.autoApply)
-// When the AI plan was made: the time alone today, so Run AI now fits beside it.
+const details = computed(
+  () => ahead.value.length > 0 || !!aiReason.value || !!aiInfo.value || props.plan.advice.autoApply,
+)
+// When the AI plan was made, short enough for Run AI now to fit beside it:
+// the time alone today, the weekday and time this past week, else the date.
 function madeAt(at: string) {
-  return localDate(at) === localDate(props.plan.now) ? clock(at) : dateTime(at)
+  const day = (v: string) => Date.parse(`${localDate(v)}T12:00:00Z`) / 86_400_000
+  const daysAgo = Math.round(day(props.plan.now) - day(at))
+  if (daysAgo === 0) return clock(at)
+  if (daysAgo > 0 && daysAgo < 7) return `${dayShort(localDate(at)).split(' ')[0]} ${clock(at)}`
+  return dateTime(at)
 }
 const aiRunning = ref(false)
 async function runAI() {
@@ -202,13 +211,16 @@ const adjustments = computed(() => props.plan.advice.adjustments.filter((a) => a
       <dd>
         <span class="mode-line">
           <span data-testid="trip-plans">{{ control.mode }}</span>
-          <!-- The details: later trips the target includes, the AI's reason,
-               and whether advice plans are made automatically. -->
-          <InfoTip v-if="details" label="Trip plan details" data-testid="trip-plan-details">
+          <!-- The details, at the end of the row: later trips the target
+               includes, the AI's reason, a note about the AI plan in use, and
+               whether advice plans are made automatically. -->
+          <InfoTip v-if="details" large label="Trip plan details" data-testid="trip-plan-details">
             <ul v-if="ahead.length" class="list-indent m-0" data-testid="ahead">
               <li v-for="a in ahead" :key="a.tripKey">{{ aheadText(a, aiTarget) }}</li>
             </ul>
             <span v-if="aiReason" class="tip-part" data-testid="ai-reason">Why: {{ aiReason }}</span>
+            <!-- A note beside an AI plan in use is information, not a warning. -->
+            <span v-if="aiInfo" class="tip-part" data-testid="ai-plan-note">{{ aiInfo }}</span>
             <span v-if="plan.advice.autoApply" class="tip-part"
               ><span class="muted tip-label">Advice:</span
               ><span data-testid="auto-apply">Plans created automatically</span></span
@@ -233,18 +245,15 @@ const adjustments = computed(() => props.plan.advice.adjustments.filter((a) => a
         <!-- The target's reason is in Trip plans' details and each day's under its
              advice; the week's summary is under Settings → Advice → AI mode. -->
         <dd data-testid="ai-plan">
-          <!-- A note beside an AI plan in use is information, not a warning. -->
-          <span
-            v-if="plan.ai.note"
-            :class="['block', { 'text-warn': !plan.ai.inUse }]"
-            data-testid="ai-plan-note"
-            >{{ plan.ai.note }}</span
-          >
+          <!-- Why no AI plan applies: a warning, so it stays in view. -->
+          <span v-if="plan.ai.note && !plan.ai.inUse" class="block text-warn" data-testid="ai-plan-note">{{
+            plan.ai.note
+          }}</span>
           <span class="row gap-2">
             <span v-if="plan.ai.inUse && plan.ai.runAt" class="muted">Made {{ madeAt(plan.ai.runAt) }}</span>
             <button
               v-if="plan.ai.canRun"
-              class="btn sm"
+              class="btn sm row-btn"
               type="button"
               :disabled="aiRunning || plan.ai.running"
               data-testid="ai-run-overview"
@@ -271,7 +280,7 @@ const adjustments = computed(() => props.plan.advice.adjustments.filter((a) => a
           >
           <template v-else>Cheap charging paused</template>
           <span class="muted"> · restores {{ dateTime(a.expiresAt) }}</span>
-          <button class="btn sm ghost" type="button" @click="emit('cancel', a.id)">End now</button>
+          <button class="btn sm ghost row-btn" type="button" @click="emit('cancel', a.id)">End now</button>
         </dd>
       </template>
       <template v-if="climatePlan">
@@ -399,10 +408,20 @@ const adjustments = computed(() => props.plan.advice.adjustments.filter((a) => a
   stroke-width: 2.5;
 }
 
+/* Phones: a smaller gauge, no room around it, beside the departure. */
 @media (max-width: 560px) {
   .ready-hero {
-    --gauge-size: 128px;
-    gap: var(--space-4);
+    --gauge-size: 112px;
+    gap: var(--space-3);
+    padding-block: 0;
+  }
+
+  .gauge-readout .big {
+    font-size: 1.8rem;
+  }
+
+  .gauge-range {
+    font-size: 0.68rem;
   }
 
   .ready-title {
@@ -426,23 +445,6 @@ const adjustments = computed(() => props.plan.advice.adjustments.filter((a) => a
   }
 }
 
-/* Narrow phones: a smaller gauge beside the departure, which is shorter
-   than the departure below the gauge. */
-@media (max-width: 400px) {
-  .ready-hero {
-    --gauge-size: 108px;
-    gap: var(--space-3);
-  }
-
-  .gauge-readout .big {
-    font-size: 1.75rem;
-  }
-
-  .gauge-range {
-    font-size: 0.68rem;
-  }
-}
-
 /* The smallest phones: the departure below the gauge. */
 @media (max-width: 340px) {
   .ready-hero {
@@ -455,18 +457,18 @@ const adjustments = computed(() => props.plan.advice.adjustments.filter((a) => a
   }
 }
 
-/* The trip plans' mode with its details button. */
+/* The trip plans' mode, with its details button at the end of the row. */
 .mode-line {
-  display: inline-flex;
+  display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: var(--space-2);
 }
 
-/* The info button's touch target reaches 8px past its icon. */
-@media (pointer: coarse) {
-  .mode-line {
-    gap: var(--space-3);
-  }
+/* No line height of its own around the button, so the mode lines up with
+   its label. */
+.mode-line .info-tip {
+  display: flex;
 }
 
 .tip-label {
@@ -529,6 +531,12 @@ ul + .tip-part {
 
   .ready-plan dt {
     padding-right: var(--space-3);
+  }
+
+  /* A button beside a row's text (Run AI now, End now) reaches into the
+     row's padding instead of making the row taller. */
+  .row-btn {
+    margin-block: -5px;
   }
 
   .history-icon {
