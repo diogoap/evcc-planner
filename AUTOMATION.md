@@ -449,8 +449,9 @@ flowchart TD
   EVCC's cheap-grid charging; or nothing. Each with a confidence (1–3), a
   summary, and reasons, plus the inputs that mattered most. For how much to
   charge extra, the default prompt gives a rough guide with example values
-  (about 20% cheaper → around 50%, 30% → around 80%, 50% or negative → up to
-  100%; less when the coming days look cheap too). Your steps under Settings
+  (about 20% cheaper than the lowest price after the window → around 50%,
+  30% → around 80%, 50% or negative → up to 100%; less when the coming days
+  look cheap too). Your steps under Settings
   → Advice are not sent: in AI mode they only apply while no AI plan does.
 - **What stays the planner's (foundational rules):** every departure's own
   minimum target is charged whatever the AI says, also right when the car
@@ -508,6 +509,23 @@ flowchart TD
   afternoon peak; the extra point would cost €0.95, tonight €0.40, so the
   target stays 19%, which the charge covers: no plan and no plug-in
   reminder.
+- **Charge extra only when it beats the next chance to charge:** lowest
+  against lowest, as the automatic rules compare a day's cheap hours with
+  the next day's lowest price, never with an average. The planner prices
+  the AI's charge extra at the window's cheapest hours for the charge it
+  adds, and compares that with the lowest published price in the 24 hours
+  after the window (the next night is in it); with no published price after
+  the window, with the automatic rules' reference: the next day's expected
+  lowest, or the past days' average lowest. Unless the window is at least
+  the **minimum saving** (€0.05/kWh) cheaper, the day has no extra charge:
+  nothing to create, and auto-apply makes no plan. The day says why, with
+  the AI's advice under it: "No extra charge: the cheapest hours in this
+  window cost €0.31/kWh, not at least €0.05 below the lowest price after it
+  (€0.30/kWh, Tue 23:15)." When it passes, the day lists the comparison:
+  "The cheapest hours in this window cost €0.20/kWh, €0.10 below the lowest
+  price after it (€0.30/kWh, Tue 23:15)." Like the trip target, this is
+  checked each time the planner plans. An extra plan already made stays
+  until it ends or you end it.
 - **When it runs:** when EVCC publishes prices beyond the last AI plan's
   (tomorrow's, around 14:00), when no AI plan applies (such as right after
   choosing AI mode), and after a plug-in, each switchable; at most **Runs

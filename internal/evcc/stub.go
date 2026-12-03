@@ -27,6 +27,7 @@ type Stub struct {
 	plan     *SocPlan
 	capacity float64
 	smart    *float64
+	adjust   func(time.Time) float64
 }
 
 // stubSmartCostLimit is the demo cheap-grid charging limit: Monday's last
@@ -50,6 +51,14 @@ func (s *Stub) Reset() {
 	defer s.mu.Unlock()
 	limit := stubSmartCostLimit
 	s.conn, s.soc, s.plan, s.smart = false, 38, nil, &limit
+}
+
+// SetPriceAdjust adds f(start) to every price slot, for tests that need
+// other prices than the demo's; nil restores the demo prices.
+func (s *Stub) SetPriceAdjust(f func(time.Time) float64) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.adjust = f
 }
 
 // SetVehicle changes the simulated connection and SoC (demo controls).
@@ -209,7 +218,11 @@ func (s *Stub) priceSlots(now time.Time) []Rate {
 	end := time.Date(local.Year(), local.Month(), local.Day()+days, 0, 0, 0, 0, s.loc)
 	var slots []Rate
 	for t := day; t.Before(end); t = t.Add(15 * time.Minute) {
-		slots = append(slots, Rate{Start: t, End: t.Add(15 * time.Minute), Value: stubPrice(t.In(s.loc))})
+		v := stubPrice(t.In(s.loc))
+		if s.adjust != nil {
+			v = math.Round((v+s.adjust(t))*10000) / 10000
+		}
+		slots = append(slots, Rate{Start: t, End: t.Add(15 * time.Minute), Value: v})
 	}
 	return slots
 }

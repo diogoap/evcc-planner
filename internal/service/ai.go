@@ -1057,6 +1057,7 @@ func (s *Service) aiDay(dv *DayAdviceView, d aiplan.DayResult, view *PlanView, s
 				a.ExtraPct = round(math.Max(0, float64(d.TargetSoC)-*start), 1)
 			}
 		}
+		s.checkAIWindow(&a, d, view, slots, from, until, params, ap.MinSaving)
 	case aiplan.Solar:
 		if d.From == nil || d.Until == nil || !solar.Covers(*d.Until) {
 			break
@@ -1081,6 +1082,58 @@ func (s *Service) aiDay(dv *DayAdviceView, d aiplan.DayResult, view *PlanView, s
 		a.Summary = "The AI gave no summary for this day."
 	}
 	dv.Advice, dv.AI, dv.AIPostpone = a, true, d.Postpone
+}
+
+// checkAIWindow keeps the AI's charge extra only when its window's
+// cheapest hours cost at least the minimum saving less than the lowest
+// price after it (see advice.CheckWindow), as the automatic rules compare
+// lowest with lowest. Otherwise the day has no extra charge, and says why.
+func (s *Service) checkAIWindow(a *advice.Advice, d aiplan.DayResult, view *PlanView, rates []evcc.Rate,
+	from, until time.Time, params planner.Params, minSaving float64) {
+	slots := make([]advice.Slot, 0, len(rates))
+	var last time.Time
+	for _, r := range rates {
+		slots = append(slots, advice.Slot{Start: r.Start, End: r.End, Price: r.Value})
+		if r.End.After(last) {
+			last = r.End
+		}
+	}
+	// Without published prices after the window, the automatic rules'
+	// reference for the last published day: the next day's expected
+	// lowest, or the past days' average lowest.
+	var fallback *advice.Reference
+	if view.rules != nil && !last.IsZero() {
+		lastDay := localtime.Date(last.Add(-time.Nanosecond), s.loc())
+		for _, rd := range view.rules.days {
+			if rd.Date == lastDay && rd.Reference != nil && rd.Reference.Basis != advice.RefPublished {
+				fallback = rd.Reference
+			}
+		}
+	}
+	hours := 0.0
+	if a.ExtraPct > 0 {
+		hours = a.ExtraPct / 100 * params.CapacityKWh / params.BatteryPowerKW()
+	}
+	c, ok := advice.CheckWindow(slots, maxTime(from, view.Now), until, hours, fallback, minSaving)
+	if !ok || c.Reference == nil {
+		return
+	}
+	ref := fmt.Sprintf("the lowest price after it (%s/kWh, %s)", priceText(c.Reference.Value), s.clockText(c.LowestAt))
+	switch c.Reference.Basis {
+	case advice.RefOutlook:
+		ref = fmt.Sprintf("%s's expected lowest (%s/kWh)", c.Reference.Day, priceText(c.Reference.Value))
+	case advice.RefHistory:
+		ref = fmt.Sprintf("the past %d days' average lowest (%s/kWh)", c.Reference.Days, priceText(c.Reference.Value))
+	}
+	if c.OK {
+		a.Rationale = append(a.Rationale, fmt.Sprintf("The cheapest hours in this window cost %s/kWh, %s below %s.",
+			priceText(c.Price), priceText(c.Reference.Value-c.Price), ref))
+		return
+	}
+	a.Recommendation, a.TargetSoC, a.ExtraPct, a.Blocks = advice.None, 0, 0, nil
+	a.Rationale = append([]string{"The AI advised: " + d.Summary}, a.Rationale...)
+	a.Summary = fmt.Sprintf("No extra charge: the cheapest hours in this window cost %s/kWh, not at least %s below %s.",
+		priceText(c.Price), priceText(minSaving), ref)
 }
 
 // extraStart is the projected SoC when charge extra's window starts: after

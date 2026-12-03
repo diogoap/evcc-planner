@@ -39,6 +39,24 @@ func (ta *testApp) useAI(f *fakeAI) {
 	ta.app.Service.UseIntegrations(func(i *service.Integrations) { i.AI = f })
 }
 
+// cheapNight makes Monday night, 23:00–05:00, the demo's cheapest
+// prices. AI windows then pass the planner's check: charge extra must cost
+// at least the minimum saving less than the lowest price after its window,
+// and the demo's Tuesday midday is cheaper than its night.
+func (ta *testApp) cheapNight() {
+	ta.t.Helper()
+	from, until := time.Date(2026, 11, 9, 23, 0, 0, 0, ams), time.Date(2026, 11, 10, 5, 0, 0, 0, ams)
+	ta.app.Stub.SetPriceAdjust(func(t time.Time) float64 {
+		if !t.Before(from) && t.Before(until) {
+			return -0.15
+		}
+		return 0
+	})
+	if err := ta.app.Service.PollEVCC(context.Background()); err != nil {
+		ta.t.Fatal(err)
+	}
+}
+
 func (ta *testApp) checkAI() {
 	ta.t.Helper()
 	if err := ta.app.Service.CheckAI(context.Background()); err != nil {
@@ -293,6 +311,7 @@ func TestAIModeRunsAfterNewPricesAndPlugIn(t *testing.T) {
 
 func TestAIModeKeepsTheFoundationalRules(t *testing.T) {
 	ta := newTestApp(t, "")
+	ta.cheapNight()
 	ta.tripPlans(model.TripPlansAI)
 	f := &fakeAI{content: aiDecision}
 	ta.useAI(f)
@@ -329,7 +348,8 @@ func TestAIModeKeepsTheFoundationalRules(t *testing.T) {
 		}
 	}
 	if !tue.AI || tue.Recommendation != "charge_extra" || tue.TargetSoC != 75 || tue.Action != model.AdjustExtraPlan ||
-		len(tue.Blocks) != 1 || tue.Blocks[0].Price < 0.15 || tue.Blocks[0].Price > 0.19 || tue.Confidence != 3 {
+		len(tue.Blocks) != 1 || tue.Blocks[0].Price < 0 || tue.Blocks[0].Price > 0.04 || tue.Confidence != 3 ||
+		!strings.Contains(strings.Join(tue.Rationale, " "), "€0.11 below the lowest price after it (€0.13/kWh, Tue 13:15)") {
 		t.Fatalf("Tuesday = %+v", tue)
 	}
 	var prop service.ProposalView
@@ -418,6 +438,40 @@ func TestAIModeKeepsTheMinimumWhenChargingAheadIsDearer(t *testing.T) {
 	}
 }
 
+func TestAIChargeExtraNeedsTheLowestPriceAfterItsWindow(t *testing.T) {
+	// The AI wants to charge extra tonight, but the demo's Tuesday midday,
+	// with the car at home, is cheaper than the night: no extra charge, and
+	// no plan made automatically.
+	ta := newTestApp(t, "")
+	ta.tripPlans(model.TripPlansAI)
+	ta.json("PUT", "/api/settings/ai", map[string]any{"autoApply": true, "autoMinConfidence": 3}, http.StatusOK, nil)
+	ta.useAI(&fakeAI{content: strings.Replace(strings.Replace(aiDecision,
+		`"date": "2026-11-09", "recommendation": "none", "target_soc": null, "from": null, "until": null,`,
+		`"date": "2026-11-09", "recommendation": "charge_extra", "target_soc": 75, "from": "2026-11-09 23:00", "until": "2026-11-10 05:00",`, 1),
+		`"target_soc": 95`, `"target_soc": 42`, 1)})
+	ta.checkAI()
+	mon := ta.advice().day("2026-11-09")
+	want := "No extra charge: the cheapest hours in this window cost €0.18/kWh, not at least €0.05 below the lowest price after it (€0.13/kWh, Tue 13:15)."
+	if mon.Recommendation != "none" || mon.TargetSoC != 0 || len(mon.Blocks) != 0 || mon.Action != "" || mon.Summary != want {
+		t.Fatalf("Monday = %+v", mon)
+	}
+	view, err := ta.app.Service.Plan(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, d := range view.Advice.Days {
+		if d.Date == "2026-11-09" && (len(d.Rationale) == 0 || d.Rationale[0] != "The AI advised: Nothing to do tonight before midnight.") {
+			t.Errorf("rationale = %q, want the AI's advice first", d.Rationale)
+		}
+	}
+	if err := ta.app.Service.AutoApply(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if a := ta.advice().Advice; len(a.Adjustments) != 0 {
+		t.Errorf("made a plan: %+v", a.Adjustments)
+	}
+}
+
 func TestAIModeWithoutAPlanUsesTheAutomaticRules(t *testing.T) {
 	ta := newTestApp(t, "")
 	ta.pastWeek(0.40)
@@ -482,6 +536,7 @@ func TestAIModeNotifications(t *testing.T) {
 
 func TestAIModeCreatesPlansByItsOwnSwitch(t *testing.T) {
 	ta := newTestApp(t, "")
+	ta.cheapNight()
 	ta.tripPlans(model.TripPlansAI)
 	// Monday's AI advice: charge extra to 75% tonight.
 	f := &fakeAI{content: strings.Replace(strings.Replace(aiDecision,
@@ -552,6 +607,7 @@ func TestAIModeCreatesPlansByItsOwnSwitch(t *testing.T) {
 // a new AI plan asks again.
 func TestANewAIPlanLetsAutoApplyDecideAgain(t *testing.T) {
 	ta := newTestApp(t, "")
+	ta.cheapNight()
 	ta.tripPlans(model.TripPlansAI)
 	ta.json("PUT", "/api/settings/ai", map[string]any{"autoApply": true, "autoMinConfidence": 3}, http.StatusOK, nil)
 	ta.useAI(&fakeAI{content: strings.Replace(strings.Replace(aiDecision,
@@ -610,6 +666,7 @@ func TestANewAIPlanLetsAutoApplyDecideAgain(t *testing.T) {
 
 func TestANewAIPlanKeepsEVCCsPlanWhenChargeMovesToChargeExtra(t *testing.T) {
 	ta := newTestApp(t, "")
+	ta.cheapNight()
 	ta.tripPlans(model.TripPlansAI)
 	ta.json("PUT", "/api/settings/ai", map[string]any{"autoApply": true, "autoMinConfidence": 3}, http.StatusOK, nil)
 	// First 80% as charge ahead, written when the car is plugged in.
@@ -676,7 +733,10 @@ func TestAIWindowAfterTheDaysTrips(t *testing.T) {
 	}`})
 	mon := func(h, m int) time.Time { return time.Date(2026, 11, 9, h, m, 0, 0, ams) }
 	tue := time.Date(2026, 11, 10, 7, 48, 0, 0, ams) // School drop-off
-	p := newPublishing(ta, 0.30, 0.15)
+	// The night is Tuesday's cheapest, so the AI's window passes the
+	// planner's check against the lowest price after it.
+	p := newPublishing(ta, 0.30, 0.25)
+	p.dawn = 0.15
 	ta.check()
 	ta.phone().Take()
 

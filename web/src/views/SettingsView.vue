@@ -31,12 +31,13 @@ import { mutate, notify, refresh, resumeAutomaticPlans, state } from '../store'
 type Tab = 'home' | 'planning' | 'advice' | 'places' | 'notifications' | 'climate' | 'connections'
 const tabs: [Tab, string][] = [
   ['home', 'Home & vehicle'],
+  // The car's climate: heating and cooling before departures, next to
+  // the other settings about the car.
+  ['climate', 'Climate'],
   ['planning', 'Planning'],
   ['advice', 'Advice'],
   ['places', 'Places'],
   ['notifications', 'Notifications'],
-  // The car's climate: heating and cooling before departures.
-  ['climate', 'Climate'],
   ['connections', 'Connections'],
 ]
 // Advice has two parts: the automatic rules' (Manual, On plug-in,

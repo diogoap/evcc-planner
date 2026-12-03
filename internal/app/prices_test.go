@@ -18,7 +18,9 @@ import (
 type publishing struct {
 	*evcc.Stub
 	tonight, tuesday float64
-	published        bool
+	// dawn, when set, is Tuesday's price before 05:00 instead.
+	dawn      float64
+	published bool
 }
 
 func (p *publishing) State(ctx context.Context) (*evcc.State, error) {
@@ -33,6 +35,8 @@ func (p *publishing) State(ctx context.Context) (*evcc.State, error) {
 			r.Value = p.tonight
 		case !p.published:
 			continue
+		case day == "2026-11-10" && p.dawn != 0 && r.Start.Before(time.Date(2026, 11, 10, 5, 0, 0, 0, ams)):
+			r.Value = p.dawn
 		case day == "2026-11-10":
 			r.Value = p.tuesday
 		}
