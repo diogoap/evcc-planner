@@ -77,7 +77,14 @@ func TestPriceForecastStates(t *testing.T) {
 			for i := range st.PriceSlots {
 				st.PriceSlots[i].Value = 0.25
 			}
+			st.EstimateCheck.Offset = -0.04
 		}, "not_configured", "Not used with a fixed tariff", false},
+		// Flat published prices the forecast matches: no fixed tariff.
+		{"flat but matching", func(st *evcc.State) {
+			for i := range st.PriceSlots {
+				st.PriceSlots[i].Value = 0.25
+			}
+		}, "stub", "Estimated prices until", true},
 		{"from the grid tariff", func(st *evcc.State) { st.EstimateCheck = evcc.PriceCheck{SameSource: true} }, "stub",
 			"(EVCC's grid tariff)", true},
 	} {

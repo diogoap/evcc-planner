@@ -5,7 +5,7 @@
 // trips charged ahead (the trip plans), and charge extra on top: this
 // advice, to build a reserve or use cheap prices. Only days with published
 // prices get a recommendation, as only they have time blocks to plan with;
-// later days show what the outlook expects.
+// later days show what EVCC's estimated prices expect.
 //
 // For a published day:
 //
@@ -14,19 +14,19 @@
 //     covers the departures until then. Charge extra waits, and the plan
 //     charges only the trips (and the sun, when that is cheaper still);
 //   - charge extra: the day's blocks at home are cheaper than the reference
-//     price (the next day's lowest price: published, else expected from the
-//     weekly outlook, else the past week's average lowest price; see
-//     reference) by the discount steps of the level matching the indication
-//     of cheaper days ahead (the weekly outlook, wind, and sun); each step
-//     charges to its target, as far as its blocks can;
+//     price (the next day's lowest price: published, else estimated by EVCC
+//     but no higher than the past week's average lowest, else that history;
+//     see reference) by the discount steps of the level matching the
+//     indication of cheaper days ahead (the estimates, wind, and sun); each
+//     step charges to its target, as far as its blocks can;
 //   - charge extra from solar: the sun at home costs no more than the
 //     reference (its slot price minus the tax not paid on own solar): keep
 //     the car plugged in, as EVCC charges from it by itself;
 //   - none: otherwise.
 //
 // Confidence (1–3) follows the reference: 3 against published prices, 2
-// against the outlook or a week of history, 1 against a stale outlook or a
-// shorter history.
+// against estimated prices or a week of history, 1 against a shorter
+// history. Estimated prices never count as published.
 package advice
 
 import (
@@ -44,18 +44,18 @@ const (
 	Defer       = "defer"
 )
 
-// Price bases, strongest first.
+// Price bases: published by the supplier, or estimated (EVCC's planner
+// forecast).
 const (
 	BasisPublished = "published"
 	BasisEstimate  = "estimate"
-	BasisWeekly    = "weekly"
 )
 
-// Reference bases: the next day's lowest published price, the lowest the
-// outlook expects for it, or the past days' average lowest price.
+// Reference bases: the next day's lowest published price, its lowest
+// estimated price, or the past days' average lowest price.
 const (
 	RefPublished = "published"
-	RefOutlook   = "outlook"
+	RefEstimate  = "estimate"
 	RefHistory   = "history"
 )
 
@@ -86,20 +86,14 @@ const minHistoryDays = 3
 // minReference keeps discounts finite for references near zero (EUR/kWh).
 const minReference = 0.01
 
-// minLowRatio and maxLowRatio bound the lowest-to-average price ratio that
-// turns the outlook's daily average into an expected lowest price.
-const (
-	minLowRatio = 0.3
-	maxLowRatio = 1.0
-)
-
 // DayPrice is a date's expected price level.
 type DayPrice struct {
 	Value  float64 `json:"value"` // EUR/kWh incl. VAT, daily average
 	Basis  string  `json:"basis"`
 	Detail string  `json:"detail"`
 	Stale  bool    `json:"stale"`
-	// Published days: the lowest slot (for today, of the remaining ones).
+	// The lowest slot (for today, of the remaining ones); for estimates, the
+	// lowest estimated slot.
 	Min   *float64   `json:"min,omitempty"`
 	MinAt *time.Time `json:"minAt,omitempty"`
 }
@@ -136,15 +130,12 @@ type Span struct {
 
 // Day is one date's inputs.
 type Day struct {
-	Date         string
-	Label        string // e.g. "Tue"
-	Name         string // e.g. "Tuesday", for summaries
-	Price        *DayPrice
-	HomeHours    float64 // time the car is home (from now, for today)
-	WindBft      *int    // KNMI, national land wind
-	Level        string  // outlook's stated rank: cheapest, most_expensive, ...
-	MarketWind   string  // outlook: low, normal, high, unknown
-	MarketWindGW *float64
+	Date      string
+	Label     string // e.g. "Tue"
+	Name      string // e.g. "Tuesday", for summaries
+	Price     *DayPrice
+	HomeHours float64 // time the car is home (from now, for today)
+	WindBft   *int    // KNMI, national land wind
 	// Local PV from EVCC's solar forecast (kWh, before household use): the
 	// whole (remaining) day, and while the car is home. Nil beyond the
 	// forecast (EVCC covers today and tomorrow).
@@ -163,7 +154,8 @@ type Day struct {
 	Away      []Away
 	// Lowest and Average are the day's lowest and average published price,
 	// when all of the day is published (Lowest is the reference for the day
-	// before).
+	// before). For today, Average may come from the price history once EVCC
+	// no longer lists the hours gone by: later days compare with it.
 	Lowest  *float64
 	Average *float64
 	// StartSoC is the projected SoC when the day's charging can start (nil:
@@ -234,17 +226,13 @@ type Input struct {
 // Reference is the price a day's blocks are compared with.
 type Reference struct {
 	Value  float64 `json:"value"` // EUR/kWh incl. VAT
-	Basis  string  `json:"basis"` // published, outlook, or history
+	Basis  string  `json:"basis"` // published, estimate, or history
 	Days   int     `json:"days,omitempty"`
 	Detail string  `json:"detail"`
-	// Published and outlook: the day it is the lowest price of, and the
+	// Published and estimate: the day it is the lowest price of, and the
 	// weekday's name.
 	Date string `json:"date,omitempty"`
 	Day  string `json:"day,omitempty"`
-	// Outlook: from the day's estimate or the week's average, and whether
-	// the outlook is older than it should be.
-	Source string `json:"source,omitempty"`
-	Stale  bool   `json:"stale,omitempty"`
 }
 
 // Advice is one date's recommendation.
@@ -275,7 +263,7 @@ type Advice struct {
 	AwayHint   string `json:"awayHint,omitempty"`
 	ExportHint string `json:"exportHint,omitempty"`
 	// Outlook is how a day without published prices compares with today:
-	// cheaper, dearer, or similar (by the outlook's estimate).
+	// cheaper, dearer, or similar (by EVCC's estimated prices).
 	Outlook string `json:"outlook,omitempty"`
 	// Solar marks charge extra from solar: keep the car plugged in while the
 	// sun shines (SolarFrom to SolarUntil), for up to SolarPct. It counts at
@@ -310,7 +298,7 @@ func adviseDay(in Input, i int) Advice {
 	}
 	a.LaterChargePct = round1(laterNeed(in, d.Date))
 	if !d.Published {
-		return outlookDay(in, i, a)
+		return laterDay(in, i, a)
 	}
 	a.ExportHint = exportHint(d)
 	if d.HomeHours < minHomeHours || len(d.Blocks) == 0 {
@@ -380,28 +368,39 @@ func adviseDay(in Input, i int) Advice {
 	return a
 }
 
-// outlookDay describes a day without published prices: what the outlook
-// expects, compared with today. Only published days get a recommendation.
-func outlookDay(in Input, i int, a Advice) Advice {
+// laterDay describes a day without published prices: what EVCC's estimates
+// expect on average, compared with today's whole day. Only published days
+// get a recommendation.
+func laterDay(in Input, i int, a Advice) Advice {
 	d := in.Days[i]
 	a = noSuggestion(a, "Prices for this day aren't published yet (around 14:00 the day before).")
 	today := in.Days[0]
 	if d.Price == nil || d.Price.Basis != BasisEstimate || today.Price == nil || today.Price.Basis != BasisPublished {
 		return a
 	}
-	diff := (d.Price.Value - today.Price.Value) / math.Max(math.Abs(today.Price.Value), minReference)
+	base := baseline(today)
+	diff := (d.Price.Value - base) / math.Max(math.Abs(base), minReference)
 	switch {
 	case diff <= -Threshold:
 		a.Outlook = "cheaper"
-		a.Summary = fmt.Sprintf("Not published yet. The outlook expects about €%.2f/kWh, %.0f%% below today.", d.Price.Value, -diff*100)
+		a.Summary = fmt.Sprintf("Not published yet. EVCC's estimate is about €%.2f/kWh on average, %.0f%% below today.", d.Price.Value, -diff*100)
 	case diff >= Threshold:
 		a.Outlook = "dearer"
-		a.Summary = fmt.Sprintf("Not published yet. The outlook expects about €%.2f/kWh, %.0f%% above today.", d.Price.Value, diff*100)
+		a.Summary = fmt.Sprintf("Not published yet. EVCC's estimate is about €%.2f/kWh on average, %.0f%% above today.", d.Price.Value, diff*100)
 	default:
 		a.Outlook = "similar"
-		a.Summary = fmt.Sprintf("Not published yet. The outlook expects about €%.2f/kWh, like today.", d.Price.Value)
+		a.Summary = fmt.Sprintf("Not published yet. EVCC's estimate is about €%.2f/kWh on average, like today.", d.Price.Value)
 	}
 	return a
+}
+
+// baseline is a published day's average to compare later days with: the
+// whole day's, else (today, without the hours gone by) the remaining hours'.
+func baseline(d Day) float64 {
+	if d.Average != nil {
+		return *d.Average
+	}
+	return d.Price.Value
 }
 
 // deferDay advises waiting for the next day when its lowest price is
@@ -446,70 +445,47 @@ func deferDay(in Input, i int, a Advice, next *Day) (Advice, bool) {
 	return a, true
 }
 
-// reference is the price a day's blocks are compared with, the strongest
-// available: the next day's lowest published price; the lowest the weekly
-// outlook expects for it from its estimate; the past week's average lowest
-// price; the outlook's expectation from the week's average; a shorter
-// history.
+// reference is the price a day's blocks are compared with: the next day's
+// lowest published price; else its lowest estimated price, but no higher
+// than the past week's average lowest price (forecasts are smoother than
+// real prices, so their lowest tends to be too high); else that history,
+// with at least three days.
 func reference(in Input, i int, next *Day) *Reference {
 	if next != nil {
 		return &Reference{Value: *next.Lowest, Basis: RefPublished, Date: next.Date, Day: name(*next),
 			Detail: fmt.Sprintf("%s's lowest published price (€%.3f)", name(*next), *next.Lowest)}
 	}
-	o := outlookReference(in, i)
 	var h *Reference
 	if in.History != nil && in.History.Days >= minHistoryDays {
 		h = &Reference{Value: in.History.LowAverage, Basis: RefHistory, Days: in.History.Days,
 			Detail: fmt.Sprintf("the average lowest price of the past %d days (€%.3f)", in.History.Days, in.History.LowAverage)}
 	}
-	switch {
-	case o != nil && o.Source == BasisEstimate:
-		return o
-	case h != nil && h.Days >= 7:
-		return h
-	case o != nil:
-		return o
+	e := estimateReference(in, i)
+	if e != nil && (h == nil || h.Days < 7 || e.Value <= h.Value) {
+		return e
 	}
 	return h
 }
 
-// outlookReference is the lowest price the weekly outlook expects for the
-// next day: its estimate (else the week's average) is a daily average, so
-// it is scaled by this day's own lowest-to-average ratio.
-func outlookReference(in Input, i int) *Reference {
+// estimateReference is the next day's lowest estimated price.
+func estimateReference(in Input, i int) *Reference {
 	if i+1 >= len(in.Days) {
 		return nil
 	}
-	d, next := in.Days[i], in.Days[i+1]
+	next := in.Days[i+1]
 	p := next.Price
-	if p == nil || (p.Basis != BasisEstimate && p.Basis != BasisWeekly) {
+	if p == nil || p.Basis != BasisEstimate || p.Min == nil {
 		return nil
 	}
-	// The whole day's prices, else (today, before all of it is published)
-	// the remaining ones.
-	low, avg := d.Lowest, d.Average
-	if (low == nil || avg == nil) && d.Price != nil {
-		low, avg = d.Price.Min, &d.Price.Value
-	}
-	ratio := maxLowRatio
-	if low != nil && avg != nil && *avg >= minReference {
-		ratio = math.Min(maxLowRatio, math.Max(minLowRatio, *low / *avg))
-	}
-	value := math.Round(p.Value*ratio*10000) / 10000
-	source := "estimate"
-	if p.Basis == BasisWeekly {
-		source = "weekly average"
-	}
-	return &Reference{Value: value, Basis: RefOutlook, Date: next.Date, Day: name(next), Source: p.Basis, Stale: p.Stale,
-		Detail: fmt.Sprintf("%s's expected lowest price (€%.3f: the outlook's %s of €%.3f × %s's lowest-to-average ratio %.2f)",
-			name(next), value, source, p.Value, name(d), ratio)}
+	return &Reference{Value: *p.Min, Basis: RefEstimate, Date: next.Date, Day: name(next),
+		Detail: fmt.Sprintf("%s's lowest estimated price (€%.3f, EVCC's planner forecast)", name(next), *p.Min)}
 }
 
 func refConfidence(r *Reference) int {
 	switch {
 	case r.Basis == RefPublished:
 		return 3
-	case r.Basis == RefOutlook && !r.Stale:
+	case r.Basis == RefEstimate:
 		return 2
 	case r.Basis == RefHistory && r.Days >= 7:
 		return 2
@@ -518,12 +494,12 @@ func refConfidence(r *Reference) int {
 }
 
 // indication is how strongly the days after the reference look cheaper,
-// from the weekly outlook and the wind and sun forecasts. A day signals
-// cheaper prices with an estimate at least Threshold below this day's
-// published average (or ranked the week's cheapest), or with wind (Bft 5,
-// or high market wind) or sun (60% of possible sunshine, or 5% of SoC from
-// the local forecast) unless its estimate is dearer. Both together make a
-// high indication, one a medium, none a little.
+// from EVCC's estimated prices and the wind and sun forecasts. A day signals
+// cheaper prices with an estimated average at least Threshold below this
+// day's whole-day average, or with wind (KNMI Bft 5) or sun (60% of
+// possible sunshine, or 5% of SoC from the local forecast) unless its
+// estimate is dearer. Both together make a high indication, one a medium,
+// none a little.
 func indication(in Input, i int, nextPublished bool) (string, []string) {
 	d := in.Days[i]
 	from := i + 1
@@ -536,17 +512,18 @@ func indication(in Input, i int, nextPublished bool) (string, []string) {
 		if l.HomeHours < minHomeHours {
 			continue
 		}
-		cheaper, dearer := l.Level == "cheapest", false
+		cheaper, dearer := false, false
 		if l.Price != nil && l.Price.Basis == BasisEstimate && d.Price != nil {
-			margin := Threshold * math.Abs(d.Price.Value)
-			cheaper = cheaper || l.Price.Value <= d.Price.Value-margin
-			dearer = l.Price.Value >= d.Price.Value+margin
+			base := baseline(d)
+			margin := Threshold * math.Abs(base)
+			cheaper = l.Price.Value <= base-margin
+			dearer = l.Price.Value >= base+margin
 		}
 		var why []string
-		if cheaper && l.Price != nil {
+		if cheaper {
 			why = append(why, fmt.Sprintf("estimate about €%.2f", l.Price.Value))
 		}
-		windy := (l.WindBft != nil && *l.WindBft >= 5) || l.MarketWind == "high"
+		windy := l.WindBft != nil && *l.WindBft >= 5
 		sunny := (l.SunshinePct != nil && *l.SunshinePct >= 60) || (l.Solar != nil && l.Solar.Pct >= 5)
 		if windy && !dearer {
 			why = append(why, "windy")
@@ -568,7 +545,7 @@ func indication(in Input, i int, nextPublished bool) (string, []string) {
 	}
 	ind := []string{IndicationLittle, IndicationMedium, IndicationHigh}[level]
 	if level == 0 {
-		lines = append(lines, "No sign of cheaper days ahead in the outlook, wind, or sun.")
+		lines = append(lines, "No sign of cheaper days ahead in the estimates, wind, or sun.")
 	}
 	return ind, lines
 }
@@ -861,8 +838,8 @@ func refShort(r *Reference) string {
 	switch r.Basis {
 	case RefPublished:
 		return fmt.Sprintf("tomorrow's lowest (%s)", money(r.Value))
-	case RefOutlook:
-		return fmt.Sprintf("%s's expected lowest (%s)", r.Day, money(r.Value))
+	case RefEstimate:
+		return fmt.Sprintf("%s's estimated lowest (%s)", r.Day, money(r.Value))
 	}
 	return fmt.Sprintf("this week's lowest prices (%s)", money(r.Value))
 }
@@ -954,21 +931,8 @@ func priceLine(d Day) string {
 
 func weatherLines(d Day) []string {
 	var out []string
-	wind := ""
 	if d.WindBft != nil {
-		wind = fmt.Sprintf("KNMI Bft %d", *d.WindBft)
-	}
-	if d.MarketWind != "" && d.MarketWind != "unknown" {
-		if wind != "" {
-			wind += "; "
-		}
-		wind += "market wind " + d.MarketWind
-		if d.MarketWindGW != nil {
-			wind += fmt.Sprintf(" (%.1f GW)", *d.MarketWindGW)
-		}
-	}
-	if wind != "" {
-		out = append(out, "Wind: "+wind+".")
+		out = append(out, fmt.Sprintf("Wind: KNMI Bft %d.", *d.WindBft))
 	}
 	switch {
 	case d.SolarKWh != nil:

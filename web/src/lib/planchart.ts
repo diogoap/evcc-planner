@@ -104,23 +104,15 @@ export interface PriceAt {
 
 /**
  * The price at t: the published slot, else (after the last published slot)
- * EVCC's estimated slot, else the day's estimate or weekly average from the
- * advice. Gaps between published slots stay unknown.
+ * EVCC's estimated slot. Gaps between published slots stay unknown.
  */
-export function priceAt(
-  slots: Rate[],
-  advice: DayAdvice[],
-  t: number,
-  estimates: Rate[] = [],
-): PriceAt | null {
+export function priceAt(slots: Rate[], t: number, estimates: Rate[] = []): PriceAt | null {
   const slot = slots.find((r) => ms(r.start) <= t && t < ms(r.end))
   if (slot) return { value: slot.value, basis: 'published' }
   const last = slots[slots.length - 1]
   if (last && t < ms(last.end)) return null
   const est = estimates.find((r) => ms(r.start) <= t && t < ms(r.end))
-  if (est) return { value: est.value, basis: 'estimate' }
-  const p = advice.find((a) => a.date === localDate(t))?.price
-  return p && p.basis !== 'published' ? { value: p.value, basis: p.basis } : null
+  return est ? { value: est.value, basis: 'estimate' } : null
 }
 
 /** The departure away from home at t (between leaving and the return). */
@@ -223,36 +215,23 @@ function titleText(spans: TitleSpan[]) {
     .join(', ')
 }
 
-export interface EstimateSpan extends Span {
-  value: number
-  basis: 'estimate' | 'weekly'
-}
-
-/**
- * After the published slots and EVCC's estimated slots: each day's estimate
- * or weekly average from the advice, and the days without any price.
- */
-export function priceSpans(
+/** The days (or their parts) after the published and estimated prices: no price data. */
+export function missingPrices(
   slots: Rate[],
   dates: string[],
-  advice: DayAdvice[],
   from: number,
   to: number,
-  estimateSlots: Rate[] = [],
+  estimates: Rate[] = [],
 ) {
-  const last = estimateSlots[estimateSlots.length - 1] ?? slots[slots.length - 1]
+  const last = estimates[estimates.length - 1] ?? slots[slots.length - 1]
   const after = Math.max(from, last ? ms(last.end) : from)
-  const estimates: EstimateSpan[] = []
   const missing: Span[] = []
   for (const date of dates) {
     const day = dayRange(date)
     const span = { start: Math.max(day.start, after), end: Math.min(day.end, to) }
-    if (span.end <= span.start) continue
-    const p = advice.find((a) => a.date === date)?.price
-    if (p && p.basis !== 'published') estimates.push({ ...span, value: p.value, basis: p.basis })
-    else missing.push(span)
+    if (span.end > span.start) missing.push(span)
   }
-  return { estimates, missing }
+  return missing
 }
 
 /** EVCC's estimated slots within [from, to). */
@@ -322,7 +301,7 @@ export function readout(d: ChartData, t: number, isNow = false) {
   if (soc != null) parts.push(`SoC ${pct(soc)}`)
   const away = awayAt(d.blocks, t)
   if (away) parts.push(`away: ${away.titles.join(', ') || away.firstTitle}`)
-  const p = priceAt(d.slots, d.advice, t, d.estimates)
+  const p = priceAt(d.slots, t, d.estimates)
   parts.push(p ? `${price(p.value)} ${basisWord(p.basis)}` : 'no price data')
   if (d.charging.some((r) => ms(r.start) <= t && t < ms(r.end))) parts.push('expected charging')
   const sun = solarAt(d.solar, t)
@@ -361,8 +340,7 @@ export function chartSummary(d: ChartData, dates: string[], from: number, to: nu
       `Estimated prices from ${price(Math.min(...values))} to ${price(Math.max(...values))} until ${when(ms(lastEst.end))}.`,
     )
   }
-  const { estimates, missing } = priceSpans(d.slots, dates, d.advice, from, to, d.estimates)
-  if (estimates.length) out.push('Later days show estimated day prices.')
+  const missing = missingPrices(d.slots, dates, from, to, d.estimates)
   if (missing.length) {
     const days = [...new Set(missing.map((s) => dayShort(localDate(s.start))))]
     out.push(`No price data for ${days.join(', ')}.`)

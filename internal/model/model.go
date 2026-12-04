@@ -355,7 +355,7 @@ type AdviceSettings struct {
 	ExtraHigh   ExtraLevel `json:"extraHigh"`
 }
 
-// Indications of cheaper days ahead, from the weekly outlook and the
+// Indications of cheaper days ahead, from EVCC's estimated prices and the
 // wind and sun forecasts.
 const (
 	IndicationLittle = "little"
@@ -516,7 +516,7 @@ const AIModelPricesDate = "2026-11-18"
 // A typical AI run: the default prompt with a week of data, and the answer
 // (tokens).
 const (
-	AIRunInputTokens  = 7000
+	AIRunInputTokens  = 7500
 	AIRunOutputTokens = 4500
 )
 

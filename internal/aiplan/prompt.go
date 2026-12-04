@@ -28,7 +28,7 @@ var Macros = []Macro{
 	{"daily_needs", "Per day: driving, energy, and the charge its departures need.", renderDailyNeeds},
 	{"energy_prices", "EVCC's published prices, every 15-minute slot, with each day's lowest, average, and highest.", renderPrices},
 	{"solar_forecast", "EVCC's local solar forecast per hour (today and tomorrow), with the surplus the car can use and what its kWh costs (the hour's price minus the tax not paid on own solar).", renderSolar},
-	{"tibber_outlook", "Tibber's weekly price outlook: estimates per day, wind, and sun.", renderOutlook},
+	{"price_estimates", "EVCC's estimated prices after the published ones (its planner forecast): per day the lowest, average, and highest, and each hour's average.", renderEstimates},
 	{"weather", "KNMI's weather outlook per day: wind, sunshine, temperature, rain.", renderWeather},
 	{"history", "The past 30 days: lowest, average, and highest price, driving, energy, wind, and sun, with averages.", renderHistory},
 	{"automatic_plan", "What the automatic rules would do (charge ahead and each day's advice), for comparison.", renderBaseline},
@@ -36,7 +36,14 @@ var Macros = []Macro{
 
 var macroRe = regexp.MustCompile(`\{\{\s*([a-zA-Z0-9_]+)\s*\}\}`)
 
+// macroAliases keep saved prompts working: Tibber's outlook made way for
+// EVCC's estimated prices.
+var macroAliases = map[string]string{"tibber_outlook": "price_estimates"}
+
 func macro(name string) *Macro {
+	if a, ok := macroAliases[name]; ok {
+		name = a
+	}
 	for i := range Macros {
 		if Macros[i].Name == name {
 			return &Macros[i]
@@ -117,8 +124,8 @@ It is {{now}}.
 ## Solar forecast
 {{solar_forecast}}
 
-## Weekly price outlook (Tibber)
-{{tibber_outlook}}
+## Estimated prices (EVCC)
+{{price_estimates}}
 
 ## Weather outlook (KNMI)
 {{weather}}
@@ -129,11 +136,11 @@ It is {{now}}.
 ## What to decide
 1. charge_ahead: the SoC to have when the next trip leaves. Start from its minimum. Add later trips when charging for them before the next trip is clearly cheaper than at home just before them (count the time at home in between and the solar). Add a reserve when the coming days drive more than usual compared with the past 30 days, when trips take a large part of the battery, or when the days ahead look dearer. Stay at or below the charge-ahead cap.
 2. One entry per day, from today. A window belongs to the day it starts on (a night from 23:00 to 05:00 is the first day's).
-   - charge_extra: charge above what the trips need, in a window with published prices (from, until, target_soc). Only when the window's cheapest hours are clearly cheaper than the lowest price after it: the lowest published price in the day after the window, else the lowest the outlook expects, else the past days' lowest prices. Compare lowest with lowest, never with a day's average. How much: the bigger that discount, the higher the target, as far as the window can charge. As a rough guide: about 20% cheaper → around 50%, 30% → around 80%, 50% or more (or negative prices) → up to 100%. Charge less when the coming days look cheap too (wind, sun, the outlook), more when they look dearer or drive more than usual. Say why.
+   - charge_extra: charge above what the trips need, in a window with published prices (from, until, target_soc). Only when the window's cheapest hours are clearly cheaper than the lowest price after it: the lowest published price in the day after the window, else the next day's lowest estimated price, else the past days' lowest prices. Compare lowest with lowest, never with a day's average. How much: the bigger that discount, the higher the target, as far as the window can charge. As a rough guide: about 20% cheaper → around 50%, 30% → around 80%, 50% or more (or negative prices) → up to 100%. Charge less when the coming days look cheap too (wind, sun, the estimates), more when they look dearer or drive more than usual. Say why.
    - solar: keep the car plugged in while the sun charges it cheaply (from, until). A solar kWh costs its hour's price minus the tax not paid on own solar (shown with the solar forecast). EVCC charges from the sun by itself.
    - defer: a later day is clearly cheaper and the charge covers the trips until then. Set postpone to true (today only) to pause EVCC's cheap-grid charging until defer_until.
-   - none: otherwise. Days without published prices can only be none or defer; say in the summary what the outlook expects.
-3. confidence: 3 against published prices, 2 against the outlook or a full price history, 1 otherwise.
+   - none: otherwise. Days without published prices can only be none or defer; say in the summary what the estimates expect.
+3. confidence: 3 against published prices, 2 against estimated prices or a full price history, 1 otherwise.
 4. Explain briefly in plain words, and list the inputs that mattered most with their values.`
 
 // SystemPrompt is the fixed part of every request: the answer's format and
@@ -143,7 +150,7 @@ const SystemPrompt = `You are the decision step of a home EV charging planner. A
 - Use trip IDs only in trip_ids. In summaries and reasons, call trips by their names (e.g. "BSO pick-up"), not their IDs.
 - Every price is in EUR/kWh including VAT. SoC values are whole percent of the usable battery.
 - The planner checks your answer: it never plans below a departure's minimum SoC, keeps charge ahead at or below its cap, and ignores windows outside the published prices.
-- The planner leaves out charge_extra unless the window's cheapest hours cost at least the minimum saving (in the goals) less than the lowest published price in the day after the window; without published prices after it, less than the next day's expected lowest or the past days' average lowest.
+- The planner leaves out charge_extra unless the window's cheapest hours cost at least the minimum saving (in the goals) less than the lowest published price in the day after the window; without published prices after it, less than the next day's estimated lowest or the past days' average lowest.
 - charge_ahead's target_soc is what EVCC charges the car up to before the next trip, not the charge the car already has. Give the trip's minimum unless charging more before it is cheaper than later: the planner keeps the minimum when charge above it costs more before the trip than at home later.
 - charge_ahead is sent to EVCC by itself. Whether charge extra becomes a plan by itself or needs the driver's confirmation is in the data under "Right now"; if it needs confirmation, charge the trips' energy through charge_ahead rather than charge_extra.
 - Write in English, in short, plain sentences.`
@@ -507,41 +514,59 @@ func minTime(a, b time.Time) time.Time {
 	return b
 }
 
-func renderOutlook(in Input) string {
-	o := in.Outlook
-	if o == nil {
-		return "No weekly outlook."
+func renderEstimates(in Input) string {
+	if len(in.Estimates) == 0 {
+		return "No estimated prices."
 	}
 	var b strings.Builder
-	fmt.Fprintf(&b, "Report %s to %s, fetched %s", o.ValidFrom, o.ValidTo, in.at(o.FetchedAt))
-	if o.Stale {
-		b.WriteString(" (old)")
+	first, last := in.Estimates[0].Start, in.Estimates[len(in.Estimates)-1].End
+	fmt.Fprintf(&b, "EVCC's estimates, not published prices: EUR/kWh incl. VAT, from %s until %s. Per day the lowest (and when), average, and highest; then each hour's average.\n",
+		in.at(first), in.at(last))
+	type hour struct {
+		label      string
+		sum, hours float64
 	}
-	b.WriteString(".\n")
-	if o.Summary != "" {
-		fmt.Fprintf(&b, "Summary: %s\n", o.Summary)
-	}
-	if o.Trend != "" && o.Trend != "unknown" {
-		fmt.Fprintf(&b, "Prices compared with last week: %s\n", o.Trend)
-	}
-	if o.WeeklyPrice != nil {
-		fmt.Fprintf(&b, "Weekly average: %s EUR/kWh incl. VAT\n", eur(*o.WeeklyPrice))
-	}
-	for _, d := range o.Days {
-		fmt.Fprintf(&b, "%s:", in.day(d.Date))
-		if d.Price != nil {
-			fmt.Fprintf(&b, " about %s average", eur(*d.Price))
+	date := ""
+	var low, high Slot
+	var sum, total float64
+	var hours []hour
+	flush := func() {
+		if date == "" {
+			return
 		}
-		for _, f := range [][2]string{{"level", d.Level}, {"wind", d.Wind}, {"solar", d.Solar}} {
-			if f[1] != "" && f[1] != "unknown" {
-				fmt.Fprintf(&b, " %s %s", f[0], strings.ReplaceAll(f[1], "_", " "))
-			}
+		part := ""
+		if total < 23 {
+			part = " (part of the day)"
 		}
-		if d.Note != "" {
-			fmt.Fprintf(&b, ". %s", d.Note)
+		fmt.Fprintf(&b, "%s%s: lowest %s at %s, average %s, highest %s\n", in.day(date), part, eur(low.Price),
+			low.Start.In(in.loc()).Format("15:04"), eur(sum/total), eur(high.Price))
+		row := make([]string, 0, len(hours))
+		for _, h := range hours {
+			row = append(row, h.label+" "+eur(h.sum/h.hours))
 		}
-		b.WriteString("\n")
+		fmt.Fprintf(&b, "  %s\n", strings.Join(row, "  "))
 	}
+	for _, s := range in.Estimates {
+		t := s.Start.In(in.loc())
+		if d := t.Format("2006-01-02"); d != date {
+			flush()
+			date, low, high, sum, total, hours = d, s, s, 0, 0, nil
+		}
+		h := s.End.Sub(s.Start).Hours()
+		sum, total = sum+s.Price*h, total+h
+		if s.Price < low.Price {
+			low = s
+		}
+		if s.Price > high.Price {
+			high = s
+		}
+		if label := t.Format("15:00"); len(hours) == 0 || hours[len(hours)-1].label != label {
+			hours = append(hours, hour{label: label})
+		}
+		hours[len(hours)-1].sum += s.Price * h
+		hours[len(hours)-1].hours += h
+	}
+	flush()
 	return b.String()
 }
 

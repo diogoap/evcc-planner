@@ -98,8 +98,9 @@ func TestPlugInReminders(t *testing.T) {
 	ta.check()
 	ta.expectSent("Plug in to charge cheaply")
 	early := ta.notification("early:recurring:1:2026-11-10")
+	// With the charge extra the advice gives for the night.
 	if !strings.HasPrefix(early.Message, "Charging is cheapest from Tue ") ||
-		!strings.HasSuffix(early.Message, "School drop-off needs 42% by Tue 07:48.") || len(early.Verbs) != 3 {
+		!strings.Contains(early.Message, "School drop-off needs 42% by Tue 07:48. Charge extra to 60%") || len(early.Verbs) != 3 {
 		t.Errorf("early = %+v", early)
 	}
 	ta.at(tue(1, 0))
@@ -193,7 +194,7 @@ func TestEveningReminder(t *testing.T) {
 	ta.expectSent("Plug in tonight")
 	n := ta.notification("evening:2026-11-09")
 	if n.Kind != model.NotifyEvening || !strings.HasPrefix(n.Message, "Charging is cheapest from Tue ") ||
-		!strings.HasSuffix(n.Message, "School drop-off needs 42% by Tue 07:48.") || len(n.Verbs) != 2 {
+		!strings.Contains(n.Message, "School drop-off needs 42% by Tue 07:48. Charge extra to 60%") || len(n.Verbs) != 2 {
 		t.Errorf("evening reminder = %+v", n)
 	}
 	ta.check()
@@ -453,7 +454,7 @@ func TestBackHomeReminder(t *testing.T) {
 	ta = start(mon(23, 0))
 	arrive(ta, mon(23, 30))
 	ta.expectSent("Back home: plug in")
-	if n := ta.notification(fmt.Sprintf("arrived:%d", mon(23, 30).Unix())); n.Message != "School drop-off needs 42% by Tue 07:48." {
+	if n := ta.notification(fmt.Sprintf("arrived:%d", mon(23, 30).Unix())); !strings.HasPrefix(n.Message, "School drop-off needs 42% by Tue 07:48.") {
 		t.Errorf("back home in quiet hours = %q", n.Message)
 	}
 

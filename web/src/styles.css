@@ -79,7 +79,6 @@
   --chart-reserve: var(--muted);
   --chart-price: #6d4fd8;
   --chart-estimate: var(--warn);
-  --chart-weekly: var(--muted);
   --chart-charging: var(--accent);
   --chart-solar: #b97a00;
   --chart-wind: #0e7f94;
@@ -483,7 +482,8 @@ summary:focus-visible,
   flex: none;
 }
 
-/* Published prices are solid; estimates dashed; weekly averages dotted. */
+/* Published prices are solid; estimates dashed. A dotted badge is a rough
+   national figure (KNMI's sunshine). */
 .badge.basis-published {
   border-color: var(--accent-ui);
 }
@@ -494,7 +494,7 @@ summary:focus-visible,
   color: var(--warn);
 }
 
-.badge.basis-weekly {
+.badge.dotted {
   border-style: dotted;
   border-color: var(--control);
   color: var(--muted);

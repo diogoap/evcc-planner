@@ -28,9 +28,11 @@ type Input struct {
 	// Prices are EVCC's published slots from now on.
 	Prices []Slot
 	// Solar is EVCC's local PV forecast, per hour, from now on.
-	Solar   []SolarSlot
-	Outlook *Outlook
-	Weather []Weather
+	Solar []SolarSlot
+	// Estimates are EVCC's estimated prices after the published ones (its
+	// planner forecast); never published.
+	Estimates []Slot
+	Weather   []Weather
 	// History is the price history of the past 30 days, oldest first.
 	History []HistoryDay
 	// Baseline is what the automatic rules decide.
@@ -144,28 +146,6 @@ type SolarSlot struct {
 	Start time.Time
 	End   time.Time
 	KW    float64
-}
-
-// Outlook is the weekly price outlook.
-type Outlook struct {
-	ValidFrom   string
-	ValidTo     string
-	FetchedAt   time.Time
-	Stale       bool
-	Summary     string
-	Trend       string
-	WeeklyPrice *float64
-	Days        []OutlookDay
-}
-
-// OutlookDay is the outlook for one day.
-type OutlookDay struct {
-	Date  string
-	Price *float64 // estimate, EUR/kWh incl. VAT
-	Level string
-	Wind  string
-	Solar string
-	Note  string
 }
 
 // Weather is the national weather outlook for one day.

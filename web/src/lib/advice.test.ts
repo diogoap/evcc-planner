@@ -4,6 +4,9 @@ import {
   adviceLabel,
   confidenceLabel,
   goodPrices,
+  lowestText,
+  priceBadge,
+  priceFact,
   referenceText,
   sunText,
   tempText,
@@ -46,7 +49,7 @@ describe('adviceLabel', () => {
     expect(adviceLabel(advice({ recommendation: 'charge_extra', targetSoc: 80 })).text).toBe(
       'Charge extra to 80%',
     )
-    // Days not published yet show the outlook instead of "no data".
+    // Days not published yet show what the estimates expect instead of "no data".
     const later = { noSuggestion: true, confidence: 0 }
     expect(adviceLabel(advice({ ...later, outlook: 'cheaper' })).short).toBe('Cheaper?')
     expect(adviceLabel(advice({ ...later, outlook: 'dearer' })).text).toBe('Looks dearer (not published yet)')
@@ -122,9 +125,10 @@ describe('weather texts', () => {
     windBft: 5,
   }
 
-  it('combines KNMI wind and market wind', () => {
-    const a = advice({ marketWind: 'high', marketWindGW: 6.5, weather })
-    expect(windText(a)).toBe('Bft 5 W · market high (6.5 GW)')
+  it('shows KNMI wind and temperature', () => {
+    const a = advice({ weather })
+    expect(windText(a)).toBe('Bft 5 W')
+    expect(windText(advice({}))).toBe('')
     expect(tempText(a)).toBe('5–10 °C')
   })
 
@@ -151,12 +155,23 @@ describe('weather texts', () => {
       "Past 5 days' lowest €0.30",
     )
     expect(
-      referenceText(
-        advice({
-          reference: { value: 0.2933, basis: 'outlook', day: 'Thursday', source: 'weekly', detail: '' },
-        }),
-      ),
-    ).toBe("Thu's expected lowest €0.29")
+      referenceText(advice({ reference: { value: 0.2933, basis: 'estimate', day: 'Thursday', detail: '' } })),
+    ).toBe("Thu's estimated lowest €0.29")
+  })
+
+  it('shows the lowest price, with ~ for an estimate', () => {
+    const at = '2026-11-12T12:15:00Z'
+    const est = advice({
+      price: { value: 0.3, basis: 'estimate', detail: '', stale: false, min: 0.21, minAt: at },
+    })
+    expect(priceBadge(est)).toMatchObject({ text: '~€0.21', lowest: true, basis: 'estimate' })
+    expect(priceBadge(est)?.title).toBe('Lowest estimated price €0.210/kWh at 13:15 (average €0.300)')
+    expect(priceFact(est)).toEqual({ value: '~€0.21 (13:15)', detail: '€0.30 avg', lowest: true })
+    const pub = advice({
+      price: { value: 0.3, basis: 'published', detail: '', stale: false, min: 0.21, minAt: at },
+    })
+    expect(priceBadge(pub)?.text).toBe('€0.21')
+    expect(lowestText(pub.price!)).toBe('€0.21 (13:15)')
   })
 })
 
@@ -236,5 +251,8 @@ describe('goodPrices', () => {
     // the advice's own day.
     const early = { ...thu, price: price('2026-11-19T16:00:00+01:00') }
     expect([...goodPrices([early, { ...fri, price: price('2026-11-20T13:00:00+01:00') }], null)]).toEqual([])
+    // An estimated lowest price is never one the plan charges at.
+    const estimated = { ...fri, price: { ...price('2026-11-20T01:00:00+01:00'), basis: 'estimate' as const } }
+    expect([...goodPrices([thu, estimated], null).keys()]).toEqual(['2026-11-19'])
   })
 })

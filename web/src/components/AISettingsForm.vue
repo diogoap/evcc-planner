@@ -215,7 +215,7 @@ async function save() {
             </template>
             <span id="hint-ai-model" class="field-hint"
               >An OpenRouter model with strict structured outputs. Costs are OpenRouter's prices on
-              {{ pricesDate }} (they change) for a typical run of about 7,000 tokens in and 4,500 out. For
+              {{ pricesDate }} (they change) for a typical run of about 7,500 tokens in and 4,500 out. For
               another model, choose Other model… and type its ID, e.g. ~openai/gpt-luna-latest.</span
             >
           </label>

@@ -1,10 +1,10 @@
 import { expect, test, type Page } from '@playwright/test'
 
-// Demo forecasts at the fixed clock (Monday 9 November 2026, 19:00): EVCC has
-// published Monday and Tuesday; the demo outlook names Tuesday the cheapest
-// and Thursday the dearest day; other days only have its weekly average.
-// A past week of prices (lowest €0.40, seeded for the tests) is what
-// Tuesday's charge extra compares with, as Wednesday isn't published yet.
+// Demo prices at the fixed clock (Monday 9 November 2026, 19:00): EVCC has
+// published Monday and Tuesday, and its planner forecast estimates the rest
+// of the week (a calm, dear Wednesday). A past week of prices (lowest €0.40,
+// seeded for the tests) is what Tuesday's charge extra compares with: lower
+// than Wednesday's lowest estimate, as Wednesday isn't published yet.
 
 test.beforeEach(async ({ request }) => {
   const res = await request.post('/api/demo/reset', { data: {} })
@@ -30,8 +30,11 @@ test('daily advice per day, with a confirmed extra plan that can be ended', asyn
   await expect(tue.getByTestId('badge-price')).not.toHaveClass(/tone-ok/)
   await expect(tue.getByTestId('badge-price')).toHaveAttribute('title', /^Lowest published price .* at 13:15/)
   const wed = page.getByTestId('day-2026-11-11')
-  await expect(wed.getByTestId('badge-advice')).toHaveText('No data')
-  await expect(wed.getByTestId('badge-price')).toHaveText('~€0.25')
+  // Later days: what EVCC's estimates expect, with the lowest estimate dashed.
+  await expect(wed.getByTestId('badge-advice')).toHaveText('Dearer?')
+  await expect(wed.getByTestId('badge-price')).toHaveText(/^~€0\.4\d$/)
+  await expect(wed.getByTestId('badge-price')).toHaveClass(/basis-estimate/)
+  await expect(wed.getByTestId('badge-price')).toHaveAttribute('title', /^Lowest estimated price/)
   await expect(page.getByTestId('day-2026-11-09').getByTestId('badge-advice')).toHaveText('Defer')
 
   const overviewAdvice = page.getByTestId('advice-card').locator('#advice-title')
@@ -55,7 +58,7 @@ test('daily advice per day, with a confirmed extra plan that can be ended', asyn
   await expect(card.getByTestId('advice-sun')).toContainText('while home')
   await expect(card.getByTestId('advice-sun')).toContainText('EVCC')
   await card.getByText('Why?').click()
-  await expect(card.getByTestId('advice-sources')).toContainText('Tibber outlook')
+  await expect(card.getByTestId('advice-sources')).toContainText('EVCC estimates')
   await shot(page, 'advice')
 
   // Opening the proposal writes nothing.
@@ -100,8 +103,8 @@ test('weak or missing advice offers no plan action', async ({ page }) => {
   await page.goto('/')
   await page.getByTestId('day-2026-11-11').click({ delay: 700 })
   const card = page.getByTestId('panel-advice')
-  await expect(card.getByTestId('advice-label')).toHaveText('No data / no suggestion')
-  await expect(card.getByTestId('advice-basis')).toHaveText('Weekly average')
+  await expect(card.getByTestId('advice-label')).toHaveText('Looks dearer (not published yet)')
+  await expect(card.getByTestId('advice-basis')).toHaveText('Estimate')
   await expect(card.getByTestId('advice-sun')).toContainText('of possible sunshine')
   await expect(card.getByTestId('advice-sun')).toContainText('KNMI')
   await expect(

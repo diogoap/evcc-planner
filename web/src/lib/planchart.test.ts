@@ -9,7 +9,7 @@ import {
   estimatesIn,
   extendTimeline,
   priceAt,
-  priceSpans,
+  missingPrices,
   priceStats,
   readout,
   socAt,
@@ -54,8 +54,11 @@ const advice = [
     { value: 0.2, basis: 'published', detail: '', stale: false },
     { sunshinePct: 40, windBft: 5 },
   ),
-  day('2026-11-11', { value: 0.25, basis: 'weekly', detail: 'weekly average', stale: false }, { windBft: 3 }),
-  day('2026-11-12', { value: 0.3, basis: 'estimate', detail: 'Tibber outlook', stale: false }),
+  day(
+    '2026-11-11',
+    { value: 0.25, basis: 'estimate', detail: "EVCC's estimated prices", stale: false },
+    { windBft: 3 },
+  ),
 ]
 const dates = ['2026-11-09', '2026-11-10', '2026-11-11', '2026-11-12', '2026-11-13']
 // EVCC's estimates through Wednesday (local), after the published prices.
@@ -80,6 +83,7 @@ const data: ChartData = {
     { time: '2026-11-10T12:00:00Z', kw: 3 },
   ],
   charging: [{ start: '2026-11-09T23:00:00Z', end: '2026-11-09T23:45:00Z', value: 0.17 }],
+  estimates: estimateSlots,
   days,
 }
 
@@ -98,7 +102,7 @@ describe('values at a moment', () => {
     expect(extended[timeline.length]).toEqual({ at: '2026-11-14T23:00:00.000Z', soc: 38 })
     expect(socAt(extended, t('2026-11-12T10:00:00Z'))).toBe(38)
     expect(readout({ ...data, timeline: extended }, t('2026-11-12T10:00:00Z'))).toBe(
-      'Thu 12, 11:00 · SoC 38% · €0.30/kWh estimate',
+      'Thu 12, 11:00 · SoC 38% · no price data',
     )
     // No trips: only now, which stays put until the end.
     const now: TimelinePoint[] = [{ at: '2026-11-09T18:00:00Z', soc: 73, kind: 'now' }]
@@ -108,32 +112,23 @@ describe('values at a moment', () => {
     expect(extendTimeline([], end)).toEqual([])
   })
 
-  it('uses published slots, then each later day’s estimate, and leaves gaps unknown', () => {
-    expect(priceAt(slots, advice, t('2026-11-09T18:30:00Z'))).toEqual({ value: 0.38, basis: 'published' })
-    expect(priceAt(slots, advice, t('2026-11-09T21:00:00Z'))).toBeNull()
-    expect(priceAt(slots, advice, t('2026-11-11T10:00:00Z'))).toEqual({ value: 0.25, basis: 'weekly' })
-    expect(priceAt(slots, advice, t('2026-11-12T10:00:00Z'))).toEqual({ value: 0.3, basis: 'estimate' })
-    expect(priceAt(slots, advice, t('2026-11-13T10:00:00Z'))).toBeNull()
-  })
-
-  it('prefers EVCC’s estimated slots over a day’s flat price, never over published ones', () => {
-    expect(priceAt(slots, advice, t('2026-11-11T10:00:00Z'), estimateSlots)).toEqual({
-      value: 0.24,
-      basis: 'estimate',
-    })
-    expect(priceAt(slots, advice, t('2026-11-11T12:00:00Z'), estimateSlots)).toEqual({
-      value: 0.27,
-      basis: 'estimate',
-    })
-    expect(priceAt(slots, advice, t('2026-11-09T18:30:00Z'), estimateSlots)).toEqual({
+  it('uses published slots, then EVCC’s estimated ones, and leaves gaps unknown', () => {
+    expect(priceAt(slots, t('2026-11-09T18:30:00Z'), estimateSlots)).toEqual({
       value: 0.38,
       basis: 'published',
     })
-    // After the estimates, the day's flat price.
-    expect(priceAt(slots, advice, t('2026-11-12T10:00:00Z'), estimateSlots)).toEqual({
-      value: 0.3,
+    expect(priceAt(slots, t('2026-11-09T21:00:00Z'), estimateSlots)).toBeNull()
+    expect(priceAt(slots, t('2026-11-11T10:00:00Z'), estimateSlots)).toEqual({
+      value: 0.24,
       basis: 'estimate',
     })
+    expect(priceAt(slots, t('2026-11-11T12:00:00Z'), estimateSlots)).toEqual({
+      value: 0.27,
+      basis: 'estimate',
+    })
+    // After the estimates, and without them: no price.
+    expect(priceAt(slots, t('2026-11-12T10:00:00Z'), estimateSlots)).toBeNull()
+    expect(priceAt(slots, t('2026-11-11T10:00:00Z'))).toBeNull()
   })
 })
 
@@ -144,34 +139,19 @@ describe('spans', () => {
     expect(dayRange('2026-11-10').start).toBe(t('2026-11-09T23:00:00Z'))
   })
 
-  it('lists estimates after the published prices and the days without any', () => {
-    const { estimates, missing } = priceSpans(
-      slots,
-      dates,
-      advice,
-      t('2026-11-09T18:00:00Z'),
-      t('2026-11-14T23:00:00Z'),
-    )
-    expect(estimates).toEqual([
-      { start: t('2026-11-10T23:00:00Z'), end: t('2026-11-11T23:00:00Z'), value: 0.25, basis: 'weekly' },
-      { start: t('2026-11-11T23:00:00Z'), end: t('2026-11-12T23:00:00Z'), value: 0.3, basis: 'estimate' },
+  it('marks the days after the published and estimated prices as without price data', () => {
+    const from = t('2026-11-09T18:00:00Z')
+    const to = t('2026-11-14T23:00:00Z')
+    expect(missingPrices(slots, dates, from, to, estimateSlots)).toEqual([
+      { start: t('2026-11-11T23:00:00Z'), end: t('2026-11-12T23:00:00Z') },
+      { start: t('2026-11-12T23:00:00Z'), end: t('2026-11-13T23:00:00Z') },
     ])
-    expect(missing).toEqual([{ start: t('2026-11-12T23:00:00Z'), end: t('2026-11-13T23:00:00Z') }])
-  })
-
-  it('draws flat day prices only after EVCC’s estimates', () => {
-    const { estimates } = priceSpans(
-      slots,
-      dates,
-      advice,
-      t('2026-11-09T18:00:00Z'),
-      t('2026-11-14T23:00:00Z'),
-      estimateSlots,
-    )
-    expect(estimates.map((s) => s.basis)).toEqual(['estimate'])
-    expect(estimatesIn(estimateSlots, t('2026-11-11T12:00:00Z'), t('2026-11-14T23:00:00Z'))).toEqual([
-      estimateSlots[1],
-    ])
+    // Without estimates, from the end of the published prices.
+    expect(missingPrices(slots, dates, from, to)[0]).toEqual({
+      start: t('2026-11-10T23:00:00Z'),
+      end: t('2026-11-11T23:00:00Z'),
+    })
+    expect(estimatesIn(estimateSlots, t('2026-11-11T12:00:00Z'), to)).toEqual([estimateSlots[1]])
   })
 
   it('titles every day by its distance and energy, its day clipped to the chart', () => {
@@ -254,7 +234,7 @@ describe('text', () => {
     expect(readout(data, t('2026-11-10T07:00:00Z'))).toBe(
       'Tue 10, 08:00 · SoC 41% · away: School drop-off · no price data',
     )
-    expect(readout(data, t('2026-11-12T10:00:00Z'))).toBe('Thu 12, 11:00 · €0.30/kWh estimate')
+    expect(readout(data, t('2026-11-12T10:00:00Z'))).toBe('Thu 12, 11:00 · no price data')
     expect(readout({ ...data, estimates: estimateSlots }, t('2026-11-11T12:00:00Z'))).toBe(
       'Wed 11, 13:00 · €0.27/kWh estimate',
     )
@@ -266,7 +246,8 @@ describe('text', () => {
         'Driving 12 km and 2.2 kWh on Mon 09, 100 km and 18.0 kWh on Tue 10, 0 km and 0.0 kWh on Wed 11, ' +
         '6.5 km and 1.2 kWh on Thu 12. ' +
         'Published prices from €0.17/kWh to €0.38/kWh until Wed 11 00:00. ' +
-        'Expected charging from Tue 10 00:00. Later days show estimated day prices. No price data for Fri 13. ' +
+        'Expected charging from Tue 10 00:00. Estimated prices from €0.24/kWh to €0.27/kWh until Thu 12 00:00. ' +
+        'No price data for Thu 12, Fri 13. ' +
         'KNMI outlook: sun 40% and wind 5 Bft on Tue 10, wind 3 Bft on Wed 11.',
     )
     const withEstimates = chartSummary(

@@ -301,22 +301,19 @@ export interface AIPlanView {
 }
 
 export type Recommendation = 'none' | 'charge_extra' | 'defer'
-/** How strongly the coming days look cheaper (weekly outlook, wind, sun); it picks the charge-extra steps. */
+/** How strongly the coming days look cheaper (EVCC's estimates, wind, sun); it picks the charge-extra steps. */
 export type Indication = 'little' | 'medium' | 'high'
 
 /** The price charge extra compares a day's blocks with. */
 export interface AdviceReference {
   value: number
-  /** Tomorrow's lowest published price, the lowest the outlook expects for it, or the past days' average lowest price. */
-  basis: 'published' | 'outlook' | 'history'
+  /** Tomorrow's lowest published price, its lowest estimated price (EVCC), or the past days' average lowest price. */
+  basis: 'published' | 'estimate' | 'history'
   days?: number
   detail: string
-  /** Published and outlook: the day it is the lowest price of (YYYY-MM-DD) and its weekday's name. */
+  /** Published and estimate: the day it is the lowest price of (YYYY-MM-DD) and its weekday's name. */
   date?: string
   day?: string
-  /** Outlook: from the day's estimate or the week's average, and whether the outlook is old. */
-  source?: 'estimate' | 'weekly'
-  stale?: boolean
 }
 
 /** A time range of a day, with its (average) price and the SoC it charges. */
@@ -326,7 +323,8 @@ export interface AdviceSpan {
   price: number
   pct?: number
 }
-export type PriceBasis = 'published' | 'estimate' | 'weekly'
+/** Published by the supplier, or estimated (EVCC's planner forecast). */
+export type PriceBasis = 'published' | 'estimate'
 export type AdjustmentKind = 'extra_plan' | 'postpone'
 
 export interface DayPrice {
@@ -396,7 +394,7 @@ export interface DayAdvice {
   awayHint?: string
   /** What to do with solar while prices are negative. */
   exportHint?: string
-  /** Days without published prices: how the outlook compares with today. */
+  /** Days without published prices: how EVCC's estimates compare with today. */
   outlook?: 'cheaper' | 'dearer' | 'similar'
   summary: string
   rationale: string[]
@@ -411,9 +409,6 @@ export interface DayAdvice {
   solarHomeKWh: number | null
   /** Where the day's sun figure comes from: EVCC (local, kWh) or KNMI (national, %). */
   sunSource: 'evcc' | 'knmi' | ''
-  marketWind?: string
-  marketWindGW?: number
-  outlookNote?: string
   dismissed: boolean
   /** Plan action offered; absent for weak, no-data, dismissed, or "none" advice. */
   action?: AdjustmentKind

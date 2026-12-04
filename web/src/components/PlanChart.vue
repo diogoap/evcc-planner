@@ -11,12 +11,11 @@ import {
   driveTitles,
   estimatesIn,
   extendTimeline,
-  priceSpans,
+  missingPrices,
   readout,
   socAxis,
   socValues,
   type ChartData,
-  type EstimateSpan,
   type TitleSpan,
   weatherTitles,
 } from '../lib/planchart'
@@ -72,8 +71,8 @@ const data = computed<ChartData>(() => ({
   days: props.days,
 }))
 const away = computed(() => awaySpans(props.blocks, from.value, to.value))
-const spans = computed(() =>
-  priceSpans(props.slots, props.dates, props.advice, from.value, to.value, props.estimates ?? []),
+const missing = computed(() =>
+  missingPrices(props.slots, props.dates, from.value, to.value, props.estimates ?? []),
 )
 const estimateSlots = computed(() => estimatesIn(props.estimates ?? [], from.value, to.value))
 // Each day's figures above the charts: driving above SoC, KNMI's sunshine and
@@ -111,7 +110,7 @@ const legend = computed(() =>
       ['soc', 'Projected SoC', props.timeline.length > 0],
       ['required', 'Needed at departure', departures.value.length > 0],
       ['prices', 'Published prices', props.slots.length > 0],
-      ['estimates', 'Estimated prices', estimateSlots.value.length > 0 || spans.value.estimates.length > 0],
+      ['estimates', 'Estimated prices', estimateSlots.value.length > 0],
       ['charging', 'Expected charging', props.charging.length > 0],
       ['solar', 'Solar forecast', hasSolar.value],
       ['away', 'Away', away.value.length > 0],
@@ -140,8 +139,6 @@ function steps(rates: Rate[]) {
 function pieces(list: { start: number; end: number; value: number }[]) {
   return list.flatMap((s) => [xy(s.start, s.value), xy(s.end, s.value), xy(s.end, null)])
 }
-
-const daySpans = (basis: EstimateSpan['basis']) => spans.value.estimates.filter((s) => s.basis === basis)
 
 const font = () => `600 11px ${cssVar('--font')}`
 
@@ -222,7 +219,7 @@ function bands(kind: 'soc' | 'price'): Plugin<'line'> {
         ctx.fillStyle = cssVar('--chart-text')
         ctx.textAlign = 'center'
         ctx.textBaseline = 'middle'
-        for (const s of spans.value.missing) {
+        for (const s of missing.value) {
           const [x0, x1] = [x.getPixelForValue(s.start), x.getPixelForValue(s.end)]
           const label = ctx.measureText('No price data').width + 6 < x1 - x0 ? 'No price data' : '–'
           ctx.fillText(label, (x0 + x1) / 2, (area.top + area.bottom) / 2)
@@ -390,26 +387,6 @@ function priceChart(canvas: HTMLCanvasElement) {
       borderDash: [6, 4],
       borderWidth: 1.5,
       pointRadius: 0,
-      hidden: hidden.estimates,
-    },
-    {
-      label: 'Estimated day price',
-      data: pieces(daySpans('estimate')),
-      borderColor: cssVar('--chart-estimate'),
-      borderDash: [6, 4],
-      borderWidth: 1.5,
-      pointRadius: 0,
-      spanGaps: false,
-      hidden: hidden.estimates,
-    },
-    {
-      label: 'Weekly average',
-      data: pieces(daySpans('weekly')),
-      borderColor: cssVar('--chart-weekly'),
-      borderDash: [2, 3],
-      borderWidth: 1.5,
-      pointRadius: 0,
-      spanGaps: false,
       hidden: hidden.estimates,
     },
     {

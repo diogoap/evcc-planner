@@ -591,8 +591,8 @@ func (r *reminders) solar() {
 	than := "no more than tomorrow's lowest price"
 	if ref := a.Reference; ref != nil {
 		switch ref.Basis {
-		case advice.RefOutlook:
-			than = "no more than " + ref.Day + "'s expected lowest price"
+		case advice.RefEstimate:
+			than = "no more than " + ref.Day + "'s lowest estimated price"
 		case advice.RefHistory:
 			than = "no more than this week's lowest prices"
 		}

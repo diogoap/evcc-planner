@@ -19,7 +19,6 @@ export const indicationNames: Record<Indication, string> = {
 export const basisNames: Record<DayPrice['basis'], string> = {
   published: 'Published',
   estimate: 'Estimate',
-  weekly: 'Weekly average',
 }
 
 export type AdviceIcon = 'bolt' | 'clock' | 'check' | 'dash' | 'sun' | 'arrow-down' | 'tag'
@@ -76,7 +75,7 @@ export function adviceLabel(a: DayAdvice, day?: Day, target?: Target | null): La
   // Today's trips may all be done while its advice still applies.
   if (day?.status === 'completed')
     return { text: 'Completed', short: 'Completed', tone: 'muted', icon: 'check' }
-  // Days without published prices show what the outlook expects.
+  // Days without published prices show what EVCC's estimates expect.
   if (a.outlook === 'cheaper')
     return { text: 'Looks cheaper (not published yet)', short: 'Cheaper?', tone: 'muted', icon: 'arrow-down' }
   if (a.outlook === 'dearer')
@@ -91,27 +90,28 @@ export function adviceLabel(a: DayAdvice, day?: Day, target?: Target | null): La
     : { text: 'No plan needed', short: 'No plan', tone: 'muted', icon: 'check' }
 }
 
-/** "€0.16 (13:30)": the day's lowest published slot and when it starts. */
+/** "€0.16 (13:30)": the day's lowest slot and when it starts; "~" for an estimate. */
 export function lowestText(p: DayPrice) {
-  return `€${(p.min ?? p.value).toFixed(2)}${p.minAt ? ` (${clock(p.minAt)})` : ''}`
+  const tilde = p.basis === 'published' ? '' : '~'
+  return `${tilde}€${(p.min ?? p.value).toFixed(2)}${p.minAt ? ` (${clock(p.minAt)})` : ''}`
 }
 
 /**
- * The day's price as a short badge: the lowest slot for published days
- * ("€0.14", shown with a down arrow), else the day level ("~€0.30" for
- * estimates).
+ * The day's price as a short badge: the lowest slot ("€0.14", shown with a
+ * down arrow; "~€0.14" for estimates), else the day level.
  */
 export function priceBadge(
   a: DayAdvice,
 ): { text: string; basis: DayPrice['basis']; title: string; lowest: boolean } | null {
   const p = a.price
   if (!p) return null
-  if (p.basis === 'published' && p.min != null) {
+  if (p.min != null) {
+    const est = p.basis !== 'published'
     return {
-      text: `€${p.min.toFixed(2)}`,
+      text: `${est ? '~' : ''}€${p.min.toFixed(2)}`,
       lowest: true,
       basis: p.basis,
-      title: `Lowest published price €${p.min.toFixed(3)}/kWh${p.minAt ? ` at ${clock(p.minAt)}` : ''} (average €${p.value.toFixed(3)})`,
+      title: `Lowest ${est ? 'estimated' : 'published'} price €${p.min.toFixed(3)}/kWh${p.minAt ? ` at ${clock(p.minAt)}` : ''} (average €${p.value.toFixed(3)})`,
     }
   }
   const value = `€${p.value.toFixed(2)}`
@@ -137,10 +137,10 @@ export function goodPrices(advice: DayAdvice[], target: Target | null): Map<stri
     const list = why.get(date) ?? []
     if (!list.includes(text)) why.set(date, [...list, text])
   }
-  // Whether a day's lowest price falls in the cheap hours; undefined when
-  // either isn't known.
+  // Whether a day's lowest published price falls in the cheap hours;
+  // undefined when either isn't known. Estimates are never charged at.
   const inHours = (d: DayAdvice, a: DayAdvice) => {
-    if (!d.price?.minAt || !a.blocks?.length) return undefined
+    if (d.price?.basis !== 'published' || !d.price.minAt || !a.blocks?.length) return undefined
     const at = Date.parse(d.price.minAt)
     return a.blocks.some((b) => at >= Date.parse(b.from) && at < Date.parse(b.until))
   }
@@ -189,8 +189,8 @@ export interface Fact {
 }
 
 /**
- * Published days lead with the lowest slot, "€0.16 (13:30)", over "€0.26
- * avg"; estimates have only the day level, "€0.30 avg".
+ * Days lead with the lowest slot, "€0.16 (13:30)" ("~€0.16 (13:30)" for
+ * estimates), over "€0.26 avg"; without one, the day level, "€0.30 avg".
  */
 export function priceFact(a: DayAdvice): Fact | null {
   const p = a.price
@@ -218,21 +218,16 @@ export const windy = (bft: number | null | undefined) => bft != null && bft >= 5
 export const sunny = (pct: number | null | undefined) => pct != null && pct > 50
 export const cheapHint = 'usually cheaper prices'
 
-/** "Bft 5 W", "market high (6.5 GW)". */
+/** "Bft 5 W". */
 export function windFact(a: DayAdvice): Fact | null {
   const [value, ...rest] = windText(a).split(' · ')
   return value ? { value, detail: rest.join(' · ') } : null
 }
 
-/** "Bft 5 W · market high (6.5 GW)" from KNMI and the price outlook. */
+/** "Bft 5 W" from KNMI. */
 export function windText(a: DayAdvice) {
-  const parts: string[] = []
   const w = a.weather
-  if (w?.windBft != null) parts.push(`Bft ${w.windBft}${w.windDir ? ' ' + w.windDir : ''}`)
-  if (a.marketWind && a.marketWind !== 'unknown') {
-    parts.push(`market ${a.marketWind}${a.marketWindGW != null ? ` (${a.marketWindGW.toFixed(1)} GW)` : ''}`)
-  }
-  return parts.join(' · ')
+  return w?.windBft != null ? `Bft ${w.windBft}${w.windDir ? ' ' + w.windDir : ''}` : ''
 }
 
 /** "5–10 °C" */
@@ -249,7 +244,7 @@ export const sourceTone: Record<AdviceSource['status'], Tone> = {
   stub: 'warn',
 }
 
-/** "Tomorrow's lowest €0.20", "Thu's expected lowest €0.29", or "Past 7 days' lowest €0.30": what charge extra compared with. */
+/** "Tomorrow's lowest €0.20", "Thu's estimated lowest €0.29", or "Past 7 days' lowest €0.30": what charge extra compared with. */
 export function referenceText(a: DayAdvice) {
   const r = a.reference
   if (!r) return ''
@@ -257,8 +252,8 @@ export function referenceText(a: DayAdvice) {
   switch (r.basis) {
     case 'published':
       return `Tomorrow's lowest ${v}`
-    case 'outlook':
-      return `${r.day ? r.day.slice(0, 3) + "'s" : "Tomorrow's"} expected lowest ${v}`
+    case 'estimate':
+      return `${r.day ? r.day.slice(0, 3) + "'s" : "Tomorrow's"} estimated lowest ${v}`
   }
   return `Past ${r.days ?? 7} days' lowest ${v}`
 }

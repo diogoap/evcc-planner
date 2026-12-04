@@ -9,8 +9,15 @@ import (
 func published(v float64) *DayPrice {
 	return &DayPrice{Value: v, Basis: BasisPublished, Detail: "published"}
 }
-func estimate(v float64) *DayPrice {
-	return &DayPrice{Value: v, Basis: BasisEstimate, Detail: "outlook"}
+
+// estimate is a day of EVCC's estimated prices averaging v, its lowest slot
+// low (default: v).
+func estimate(v float64, low ...float64) *DayPrice {
+	m := v
+	if len(low) > 0 {
+		m = low[0]
+	}
+	return &DayPrice{Value: v, Basis: BasisEstimate, Detail: "EVCC's estimated prices", Min: &m}
 }
 func bft(v int) *int             { return &v }
 func f(v float64) *float64       { return &v }
@@ -21,7 +28,7 @@ var dates = []string{"2026-11-09", "2026-11-10", "2026-11-11", "2026-11-12", "20
 var names = []string{"Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"}
 
 // week is seven days with published prices on the first `published` days
-// and outlook estimates after, all at home.
+// and estimates after, all at home.
 func week(published int, prices ...*DayPrice) []Day {
 	days := make([]Day, 7)
 	for i := range days {
@@ -173,6 +180,13 @@ func TestStepsFollowTheIndicationOfCheaperDaysAhead(t *testing.T) {
 	if a.Indication != IndicationHigh || a.Recommendation != None || a.Summary != "The coming days look cheaper (high indication), so no extra charge." {
 		t.Fatalf("high indication = %+v", a)
 	}
+	// Compared with today's whole day: €0.30 is only this evening's
+	// average; the whole day averages €0.26, so €0.25 isn't cheaper.
+	in.Days[0].Average = f(0.26)
+	if a := Advise(in)[0]; a.Indication != IndicationMedium {
+		t.Fatalf("against the whole day = %+v", a)
+	}
+	in.Days[0].Average = nil
 	// A dearer estimate takes away the wind's signal.
 	in.Days[3].Price = estimate(0.40)
 	if a := Advise(in)[0]; a.Indication != IndicationLittle {
@@ -180,7 +194,7 @@ func TestStepsFollowTheIndicationOfCheaperDaysAhead(t *testing.T) {
 	}
 }
 
-func TestHistoryIsTheReferenceWithoutAnOutlook(t *testing.T) {
+func TestHistoryIsTheReferenceWithoutEstimates(t *testing.T) {
 	in := input(blocks(repeat(12, 0.18)...), nil)
 	in.Days[1].Price = nil
 	if a := Advise(in)[0]; !a.NoSuggestion || a.Summary != "Nothing to compare with yet: tomorrow's prices aren't published or estimated, and the price history has 0 of 3 days." {
@@ -206,69 +220,56 @@ func TestHistoryIsTheReferenceWithoutAnOutlook(t *testing.T) {
 	}
 }
 
-func TestTheOutlookIsTheReferenceBeforeTomorrowIsPublished(t *testing.T) {
-	// Today averages €0.30 with a lowest of €0.18, so tomorrow's estimate
-	// of €0.40 means a lowest of about €0.24: the €0.18 blocks are 25%
+func TestTomorrowsLowestEstimateIsTheReferenceBeforeItIsPublished(t *testing.T) {
+	// EVCC estimates tomorrow's lowest at €0.24: the €0.18 blocks are 25%
 	// below it (little step 1: 50%).
 	in := input(blocks(append(repeat(12, 0.18), repeat(20, 0.33)...)...), nil)
-	in.Days[0].Lowest, in.Days[0].Average = f(0.18), f(0.30)
-	in.Days[1].Price = estimate(0.40)
+	in.Days[1].Price = estimate(0.40, 0.24)
 	a := Advise(in)[0]
 	r := a.Reference
-	if a.Recommendation != ChargeExtra || a.Confidence != 2 || r.Basis != RefOutlook || r.Source != BasisEstimate || r.Value != 0.24 ||
+	if a.Recommendation != ChargeExtra || a.Confidence != 2 || r.Basis != RefEstimate || r.Value != 0.24 ||
 		r.Date != "2026-11-10" || a.CompareDate != "2026-11-10" || a.TargetSoC != 50 || a.StepDiscountPct != 20 {
 		t.Fatalf("tomorrow's estimate = %+v (%+v)", a, r)
 	}
-	if !strings.HasSuffix(a.Summary, "20% or more below Tuesday's expected lowest (€0.24).") ||
+	if !strings.HasSuffix(a.Summary, "20% or more below Tuesday's estimated lowest (€0.24).") ||
 		!strings.Contains(strings.Join(a.Rationale, " "),
-			"Compared with Tuesday's expected lowest price (€0.240: the outlook's estimate of €0.400 × Monday's lowest-to-average ratio 0.60).") {
+			"Compared with Tuesday's lowest estimated price (€0.240, EVCC's planner forecast).") {
 		t.Errorf("summary = %q, rationale = %v", a.Summary, a.Rationale)
 	}
-	// Tomorrow's estimate beats a week of history; a stale outlook is
-	// weaker.
+	// A week of history with higher lows: the estimate stays.
 	in.History = &History{LowAverage: 0.30, Days: 7}
-	if a := Advise(in)[0]; a.Reference.Basis != RefOutlook || a.Confidence != 2 {
-		t.Fatalf("estimate and history = %+v", a)
+	if a := Advise(in)[0]; a.Reference.Basis != RefEstimate || a.Confidence != 2 {
+		t.Fatalf("estimate below a week of history = %+v", a)
 	}
-	in.Days[1].Price.Stale = true
-	if a := Advise(in)[0]; a.Reference.Basis != RefOutlook || a.Confidence != 1 {
-		t.Fatalf("stale estimate = %+v", a)
+	// No higher than a week of history: lower lows win, and the €0.18
+	// blocks are only 10% below them.
+	in.History.LowAverage = 0.20
+	if a := Advise(in)[0]; a.Reference.Basis != RefHistory || a.Reference.Value != 0.20 || a.Confidence != 2 ||
+		a.Recommendation == ChargeExtra {
+		t.Fatalf("estimate above a week of history = %+v (%+v)", a, a.Reference)
 	}
-	// Only the week's average: a week of history is stronger, a shorter
-	// one is not.
-	in.Days[1].Price = &DayPrice{Value: 0.40, Basis: BasisWeekly}
-	if a := Advise(in)[0]; a.Reference.Basis != RefHistory || a.Confidence != 2 {
-		t.Fatalf("weekly average and a week of history = %+v", a)
-	}
+	// A shorter history doesn't cap it.
 	in.History.Days = 4
-	if a := Advise(in)[0]; a.Reference.Basis != RefOutlook || a.Reference.Source != BasisWeekly || a.Confidence != 2 ||
-		!strings.Contains(strings.Join(a.Rationale, " "), "the outlook's weekly average of €0.400") {
-		t.Fatalf("weekly average and four days of history = %+v", a)
+	if a := Advise(in)[0]; a.Reference.Basis != RefEstimate || a.Reference.Value != 0.24 {
+		t.Fatalf("estimate and four days of history = %+v", a.Reference)
 	}
 	// Tomorrow is the reference, so the cheaper days ahead start after it.
 	in.Days[1].Solar = &Solar{Pct: 8}
 	if a := Advise(in)[0]; a.Indication != IndicationLittle {
 		t.Fatalf("a sunny reference day = %+v", a)
 	}
-	// Negative lows keep the expected lowest positive: the ratio stays
-	// between 0.3 and 1.
-	in.Days[0].Lowest = f(-0.05)
-	if a := Advise(in)[0]; a.Reference.Value != 0.12 {
-		t.Fatalf("negative lowest = %+v", a.Reference)
-	}
-	in.Days[0].Lowest, in.Days[0].Average = nil, nil
-	in.Days[0].Price.Min = f(0.33)
-	if a := Advise(in)[0]; a.Reference.Value != 0.40 {
-		t.Fatalf("today's remaining prices, flat = %+v", a.Reference)
+	// Estimates that don't cover tomorrow: the history.
+	in.Days[1].Price = nil
+	if a := Advise(in)[0]; a.Reference.Basis != RefHistory || a.Confidence != 1 {
+		t.Fatalf("no estimate = %+v", a)
 	}
 }
 
 // A cheap night before dearer days: today's charge waits for it, and
-// tomorrow's advice charges extra against the outlook while Thursday's
+// tomorrow's advice charges extra against Wednesday's estimates while its
 // prices aren't published and there is no price history yet.
 func TestCheapNightBeforeDearerDays(t *testing.T) {
-	weekly := &DayPrice{Value: 0.40, Basis: BasisWeekly, Detail: "weekly average"}
-	days := week(2, published(0.36), published(0.30), weekly, estimate(0.43), weekly, weekly)
+	days := week(2, published(0.36), published(0.30), estimate(0.40, 0.29), estimate(0.43), estimate(0.40), estimate(0.40))
 	// Today until the next departure costs €0.36; back home tonight, the
 	// lowest is €0.27.
 	days[0].Blocks, days[0].StartSoC, days[0].HomeLowest = blocks(repeat(4, 0.36)...), f(37), f(0.27)
@@ -282,14 +283,14 @@ func TestCheapNightBeforeDearerDays(t *testing.T) {
 		a.Summary != "Tuesday is cheaper (lowest €0.22 vs €0.27) and your charge covers the trips until then." {
 		t.Fatalf("today = %+v", a)
 	}
-	// Thursday's €0.40 weekly average × 0.22/0.30: an expected lowest of
-	// about €0.29. The €0.22–0.23 hours are at least 20% below it.
+	// Wednesday's lowest estimate is €0.29: the €0.22–0.23 hours are at
+	// least 20% below it. The later days look dearer: a little indication.
 	a := out[1]
-	if a.Recommendation != ChargeExtra || a.Confidence != 2 || a.Reference.Basis != RefOutlook || a.Reference.Value != 0.2933 ||
+	if a.Recommendation != ChargeExtra || a.Confidence != 2 || a.Reference.Basis != RefEstimate || a.Reference.Value != 0.29 ||
 		a.Indication != IndicationLittle || a.TargetSoC != 42 || a.StepDiscountPct != 20 {
 		t.Fatalf("tomorrow = %+v (%+v)", a, a.Reference)
 	}
-	if a.Summary != "Charge extra to 42%: 01:00–04:00 averages €0.22, 20% or more below Wednesday's expected lowest (€0.29)." {
+	if a.Summary != "Charge extra to 42%: 01:00–04:00 averages €0.22, 20% or more below Wednesday's estimated lowest (€0.29)." {
 		t.Errorf("summary = %q", a.Summary)
 	}
 }
@@ -389,16 +390,23 @@ func TestUnknownSoCUsesTheStepsTarget(t *testing.T) {
 	}
 }
 
-func TestLaterDaysShowTheOutlook(t *testing.T) {
+func TestLaterDaysShowTheEstimates(t *testing.T) {
 	in := input(blocks(0.30), f(0.28))
 	days := Advise(in)
 	if d := days[2]; !d.NoSuggestion || d.Outlook != "similar" || d.Recommendation != None {
 		t.Fatalf("Wednesday = %+v", d)
 	}
 	in.Days[3].Price = estimate(0.25)
-	if d := Advise(in)[3]; d.Outlook != "cheaper" || d.Summary != "Not published yet. The outlook expects about €0.25/kWh, 17% below today." {
+	if d := Advise(in)[3]; d.Outlook != "cheaper" || d.Summary != "Not published yet. EVCC's estimate is about €0.25/kWh on average, 17% below today." {
 		t.Fatalf("Thursday = %+v", d)
 	}
+	// Compared with today's whole day once known (€0.26), not only the
+	// hours left.
+	in.Days[0].Average = f(0.26)
+	if d := Advise(in)[3]; d.Outlook != "similar" {
+		t.Fatalf("Thursday against the whole day = %+v", d)
+	}
+	in.Days[0].Average = nil
 	in.Days[4].Price = estimate(0.40)
 	if d := Advise(in)[4]; d.Outlook != "dearer" {
 		t.Fatalf("Friday = %+v", d)

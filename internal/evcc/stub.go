@@ -256,10 +256,16 @@ func (s *Stub) estimateSlots(now time.Time, published []Rate) []Rate {
 
 // stubEstimate is the demo's estimated price: the daily curve shifted per
 // weekday, without the quarter-hour jitter, and off by a slow error.
+// Wednesday is estimated calm and dark: no cheap hours, so Tuesday's windy
+// night is worth charging extra in.
 func stubEstimate(t time.Time) float64 {
 	h := float64(t.Hour()) + float64(t.Minute())/60 + 7.5/60
 	err := 0.006 * math.Sin(float64(t.YearDay())*1.7+h/6)
-	return math.Round((stubCurve(h)+stubDayLevel[t.Weekday()]+err)*10000) / 10000
+	v := stubCurve(h) + stubDayLevel[t.Weekday()] + err
+	if t.Weekday() == time.Wednesday {
+		v = 0.42 + (stubCurve(h)-0.172)*0.5 + err
+	}
+	return math.Round(v*10000) / 10000
 }
 
 // stubDayLevel shifts each weekday's prices, so the demo week has cheaper and

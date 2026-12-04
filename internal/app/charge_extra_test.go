@@ -34,7 +34,8 @@ func (s sundayOnly) State(ctx context.Context) (*evcc.State, error) {
 			slots = append(slots, r)
 		}
 	}
-	st.PriceSlots = slots
+	// That day EVCC had no planner forecast either.
+	st.PriceSlots, st.EstimateSlots = slots, nil
 	return st, nil
 }
 

@@ -323,6 +323,12 @@ func validateDay(dd DecisionDay, in Input, day Day, warn func(string, ...any)) D
 			return out
 		}
 		out.DeferUntil = until.Format("2006-01-02")
+		// A cheaper day without published prices is only estimated: never
+		// sure enough to postpone by itself (auto-apply needs 3 by default).
+		if published := pricesUntil(in.Prices); out.Confidence > 2 && !until.Before(published) {
+			out.Confidence = 2
+			warn("%s: set confidence to 2: %s's prices are estimates, not published.", label, until.Format("Mon 2 Jan"))
+		}
 		today := in.Now.In(loc).Format("2006-01-02")
 		out.Postpone = dd.Postpone && dd.Date == today
 	case None:

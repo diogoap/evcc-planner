@@ -32,7 +32,11 @@ type adviceDay struct {
 	TargetSoC      int    `json:"targetSoc"`
 	Outlook        string `json:"outlook"`
 	Summary        string `json:"summary"`
-	Blocks         []struct {
+	Reference      *struct {
+		Value float64 `json:"value"`
+		Basis string  `json:"basis"`
+	} `json:"reference"`
+	Blocks []struct {
 		From  string `json:"from"`
 		Until string `json:"until"`
 	} `json:"blocks"`
@@ -137,14 +141,16 @@ func (ta *testApp) poll() {
 
 func TestDemoAdviceUsesPublishedPricesFirst(t *testing.T) {
 	ta := newTestApp(t, "")
-	// Without a price history Tuesday compares with what the outlook's
-	// weekly average expects for Wednesday (its prices aren't published):
-	// Tuesday's night is not cheap enough for that.
-	if tue := ta.advice().day("2026-11-10"); tue.NoSuggestion || tue.Recommendation != "none" || tue.Confidence != 2 ||
-		!strings.Contains(tue.Summary, "below Wednesday's expected lowest (€0.15)") {
+	// Without a price history Tuesday compares with Wednesday's lowest
+	// estimated price (its prices aren't published): EVCC estimates a calm
+	// Wednesday, so Tuesday's windy night is worth charging extra in.
+	if tue := ta.advice().day("2026-11-10"); tue.Recommendation != "charge_extra" || tue.Confidence != 2 ||
+		tue.Reference == nil || tue.Reference.Basis != "estimate" ||
+		!strings.Contains(tue.Summary, "below Wednesday's estimated lowest (€0.42)") {
 		t.Fatalf("Tuesday without history = %+v", tue)
 	}
-	// A week of history is the stronger reference.
+	// A week of lower lows caps it: Wednesday's estimate is no reference
+	// above them.
 	ta.pastWeek(0.40)
 	a := ta.advice().Advice
 	if !a.Enabled || a.AutoApply || len(a.Days) != 7 {
@@ -163,15 +169,20 @@ func TestDemoAdviceUsesPublishedPricesFirst(t *testing.T) {
 		tue.Indication != "medium" || tue.TargetSoC != 60 || tue.Action != "extra_plan" {
 		t.Errorf("Tuesday = %+v", tue)
 	}
-	// Later days are not published: no recommendation, only the outlook.
-	if !wed.NoSuggestion || wed.Action != "" || wed.Price.Basis != "weekly" || wed.Outlook != "" {
+	if tue.Reference == nil || tue.Reference.Basis != "history" {
+		t.Errorf("Tuesday's reference = %+v", tue.Reference)
+	}
+	// Later days are not published: no recommendation, only what EVCC's
+	// estimates expect, with each day's lowest estimate.
+	if !wed.NoSuggestion || wed.Action != "" || wed.Price.Basis != "estimate" || wed.Outlook != "dearer" ||
+		wed.Price.Min == nil || *wed.Price.Min < 0.40 {
 		t.Errorf("Wednesday = %+v", wed)
 	}
-	if thu.Outlook == "" || !strings.HasPrefix(thu.Summary, "Not published yet. The outlook expects about €0.30/kWh") {
-		t.Errorf("Thursday's outlook = %+v", thu)
+	if thu.Outlook == "" || !strings.HasPrefix(thu.Summary, "Not published yet. EVCC's estimate is about €0.") {
+		t.Errorf("Thursday = %+v", thu)
 	}
-	if thu.Price == nil || thu.Price.Basis != "estimate" || thu.Price.Value < 0.29 || thu.Price.Value > 0.31 || thu.Price.Min != nil {
-		t.Errorf("Thursday's converted estimate = %+v", thu.Price)
+	if thu.Price == nil || thu.Price.Basis != "estimate" || thu.Price.Min == nil || thu.Price.MinAt == "" {
+		t.Errorf("Thursday's estimate = %+v", thu.Price)
 	}
 	// Published days also give their lowest slot.
 	if tue.Price.Min == nil || *tue.Price.Min >= tue.Price.Value || !strings.HasPrefix(tue.Price.MinAt, "2026-11-10T") {
@@ -181,7 +192,7 @@ func TestDemoAdviceUsesPublishedPricesFirst(t *testing.T) {
 	for _, s := range a.Sources {
 		statuses[s.Name] = s.Status
 	}
-	if statuses["EVCC prices"] != "stub" || statuses["EVCC solar"] != "stub" || statuses["Tibber outlook"] != "stub" ||
+	if statuses["EVCC prices"] != "stub" || statuses["EVCC solar"] != "stub" || statuses["EVCC estimates"] != "stub" ||
 		statuses["KNMI weather"] != "stub" {
 		t.Errorf("sources = %+v", a.Sources)
 	}
@@ -611,10 +622,6 @@ func TestForecastScheduleAndFailures(t *testing.T) {
 	}
 	if !found {
 		t.Errorf("connections = %+v", conns)
-	}
-	thu := ta.advice().day("2026-11-12")
-	if thu.Price == nil || thu.Price.Basis != "estimate" {
-		t.Errorf("the last valid outlook should still be used: %+v", thu)
 	}
 }
 

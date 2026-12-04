@@ -32,8 +32,6 @@ func sample() Input {
 			{ID: "T2", Name: "Visit + Dinner", Count: 2, DepartAt: at(19, 16, 0), ArriveBy: at(19, 17, 0), ReturnAt: at(19, 21, 0), DistanceKm: 120,
 				EnergyKWh: 21.6, EnergyPct: 36.6, RequiredSoC: 51.6, Status: "charge", Unconfirmed: true},
 		},
-		Outlook: &Outlook{ValidFrom: "2026-11-16", ValidTo: "2026-11-22", FetchedAt: at(17, 18, 0), Summary: "Windy weekend.",
-			Trend: "falling", WeeklyPrice: ptr(0.27), Days: []OutlookDay{{Date: "2026-11-21", Price: ptr(0.22), Level: "cheapest", Wind: "high"}}},
 		Weather: []Weather{{Date: "2026-11-18", WindBft: ptr(4), WindDir: "SW", SunshinePct: ptr(30), TempMinC: ptr(3.0), TempMaxC: ptr(9.0)}},
 		History: []HistoryDay{
 			{Date: "2026-11-16", PriceMin: ptr(0.20), PriceAvg: ptr(0.26), PriceMax: ptr(0.35), DistanceKm: ptr(30.0), EnergyKWh: ptr(5.4)},
@@ -51,6 +49,18 @@ func sample() Input {
 	}
 	for t := at(18, 15, 0); t.Before(at(20, 0, 0)); t = t.Add(15 * time.Minute) {
 		in.Prices = append(in.Prices, Slot{Start: t, End: t.Add(15 * time.Minute), Price: 0.25, Away: t.Hour() == 17 && t.Day() == 19})
+	}
+	// EVCC's estimates after the published prices, hourly: cheap at 03:00,
+	// dear at 18:00.
+	for t := at(20, 0, 0); t.Before(at(21, 6, 0)); t = t.Add(time.Hour) {
+		p := 0.22
+		switch t.Hour() {
+		case 3:
+			p = 0.16
+		case 18:
+			p = 0.35
+		}
+		in.Estimates = append(in.Estimates, Slot{Start: t, End: t.Add(time.Hour), Price: p})
 	}
 	in.Baseline = Baseline{TargetSoC: 64, AheadIDs: []string{"T2"}, Days: []DayResult{
 		{Date: "2026-11-18", Recommendation: ChargeExtra, TargetSoC: 70, From: ptr(at(18, 23, 0)), Until: ptr(at(19, 5, 0)),
@@ -112,7 +122,9 @@ func TestDefaultPromptFillsEveryPlaceholder(t *testing.T) {
 		"A solar kWh costs the hour's price minus €0.11 (tax not paid on own solar).",
 		"09:00 0.9 kW (too little to charge) · 11:00 2.1 kW (1.7 kW usable at 0.140)",
 		"As a rough guide: about 20% cheaper → around 50%, 30% → around 80%, 50% or more (or negative prices) → up to 100%.",
-		"Sat 2026-11-21: about 0.220 average level cheapest wind high",
+		"EVCC's estimates, not published prices: EUR/kWh incl. VAT, from 2026-11-20 00:00 until 2026-11-21 06:00.",
+		"Fri 2026-11-20: lowest 0.160 at 03:00, average 0.223, highest 0.350\n  00:00 0.220  01:00 0.220  02:00 0.220  03:00 0.160",
+		"Sat 2026-11-21 (part of the day): lowest 0.160 at 03:00, average 0.210, highest 0.220",
 		"Wed 2026-11-18: wind 4 Bft SW, sunshine 30% of possible, 3 to 9 °C",
 		"Averages over 2 days: lowest 0.210, average 0.270, highest 0.360 EUR/kWh; 40 km and 7.2 kWh driving a day",
 		"Next trip: T1 \"School run\" leaves 2026-11-19 07:30 and needs at least 27%",
@@ -159,6 +171,32 @@ func TestUnknownPlaceholders(t *testing.T) {
 	}
 	if out, err := Render("Hi {{ now }}.", sample()); err != nil || out != "Hi Wednesday 2026-11-18 15:00 (Europe/Amsterdam)." {
 		t.Errorf("render = %q, %v", out, err)
+	}
+	// Saved prompts with Tibber's old placeholder get EVCC's estimates.
+	old := "Outlook: {{ Tibber_Outlook }}"
+	if u := Unknown(old); len(u) != 0 {
+		t.Errorf("unknown = %v", u)
+	}
+	if out, err := Render(old, sample()); err != nil || !strings.HasPrefix(out, "Outlook: EVCC's estimates, not published prices") {
+		t.Errorf("render = %q, %v", out, err)
+	}
+	if out, _ := Render("{{price_estimates}}", Input{Location: ams}); out != "No estimated prices." {
+		t.Errorf("without estimates = %q", out)
+	}
+}
+
+func TestDeferringToAnEstimatedDayIsNeverSure(t *testing.T) {
+	str := func(s string) *string { return &s }
+	// Published until Fri 00:00: Thursday is published, Friday estimated.
+	r := Validate(Decision{Days: []DecisionDay{
+		{Date: "2026-11-18", Recommendation: Defer, DeferUntil: str("2026-11-19"), Postpone: true, Confidence: 3},
+		{Date: "2026-11-19", Recommendation: Defer, DeferUntil: str("2026-11-20"), Confidence: 3},
+	}}, sample())
+	if r.Days[0].Confidence != 3 || r.Days[1].Confidence != 2 {
+		t.Errorf("days = %+v", r.Days)
+	}
+	if !strings.Contains(strings.Join(r.Warnings, "\n"), "Thu 19 Nov: set confidence to 2: Fri 20 Nov's prices are estimates, not published.") {
+		t.Errorf("warnings = %v", r.Warnings)
 	}
 }
 

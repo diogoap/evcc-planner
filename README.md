@@ -79,7 +79,7 @@ on the planner.
 
 **AI mode (optional):** a fourth trip plan mode in which an AI model
 (through OpenRouter) decides charge ahead, charge extra, charging from solar,
-and when to wait for cheaper prices, from the prices, trips, outlook,
+and when to wait for cheaper prices, from the prices, trips, estimates,
 weather, and the past 30 days. The planner still charges every trip's own
 minimum and checks every answer. The prompt, with placeholders for the data,
 is edited under Settings → Advice → AI mode.
@@ -218,6 +218,31 @@ the normal rate), and the drive back. When Google finds no drive (an airport
 abroad, say), that answer is kept for the same week, so the drive isn't asked
 for again each time the plan is built. Expect a few hundred calls per month.
 Without a key it falls back to labelled stub distances.
+
+### Estimated prices (EVCC planner forecast, optional)
+
+EVCC publishes your supplier's prices for today and, from about 14:00,
+tomorrow. For the days after, the planner reads the estimated prices of
+EVCC's **planner forecast**. Set one up in EVCC (Configuration → Planner
+forecast), for example **EPEX Predictor** (region NL; free, about a week
+ahead). The forecast gives market prices, so set its charges to match your
+tariff:
+
+- **Tax:** 0.21 (VAT).
+- **Charge:** your energy tax plus supplier fee per kWh, excl. VAT. From
+  any published quarter-hour: your price ÷ 1.21 − the market price then.
+  Update it every 1 January (energy tax) and when your supplier changes its
+  fee.
+- Delete any **Charges zone** (such as "0.0 ct All times"): while one
+  exists, EVCC uses it instead of the Charge.
+- Leave **Formula** empty and **Average by hour** off.
+
+Settings → Connections → **Price forecast** compares the estimates with your
+published prices and says by how much they differ; until they match, the
+planner doesn't use them. Estimates are never treated as published prices:
+automatic plans act only on published prices unless you lower the minimum
+confidence (in AI mode too). EVCC's own planner also uses the planner
+forecast for its charging plans, estimates included.
 
 ### Daily advice: OpenRouter and KNMI (optional)
 
@@ -460,31 +485,27 @@ to `main` deploy automatically, run `make verify` before pushing.
 
 ## How daily advice works
 
-- **Prices, strongest first:** EVCC's published prices (today and, after
-  ~14:00, tomorrow), then a dated estimate from the Tibber outlook, then only
-  its weekly average. The model reports only values the article states, each
-  with its exact quote; the server checks every quote against the article and
-  converts market prices excl. VAT itself, using the article's own weekly
-  excl./incl. pair: retail = weekly incl. + (day − weekly excl.) × 1.21. Each
-  price shows how it was obtained (Settings → Connections).
+- **Prices:** EVCC's published prices (today and, after ~14:00, tomorrow),
+  then EVCC's estimated prices (its planner forecast, about a week ahead; see
+  [Estimated prices](#estimated-prices-evcc-planner-forecast-optional)). Estimates are
+  checked against the published prices, always shown as estimates, and never
+  used as published prices.
 - **Three layers:** the next departure is always charged; **Charge ahead**
   (Settings → Planning) adds later trips when charging for them now is
   cheaper; **charge extra**, from daily advice, adds a reserve on top when
   prices are clearly low. EVCC gets the higher target.
 - **One recommendation per day with published prices** (today, and tomorrow
-  after ~14:00); later days show what the outlook expects ("Looks cheaper").
+  after ~14:00); later days show what the estimates expect ("Looks cheaper").
   - **Defer optional charging** when tomorrow's lowest published price is at
     least 8% below today's lowest at home and the projected SoC covers every
     departure until then: charge only for the trips (and from the sun when
     that is cheaper still). Estimates never defer.
   - **Charge extra** compares the day's blocks at home with a reference:
-    tomorrow's lowest price. Before it is published, that is the lowest the
-    weekly outlook expects for tomorrow (its estimate or weekly average, scaled
-    by the day's own lowest-to-average ratio), or the past 7 days' average
-    lowest price (from the price history; a full week beats the outlook's
-    weekly average, but not its estimate for tomorrow). The more the coming
-    days look cheaper (outlook estimates, wind, sun: little, medium, or high
-    indication), the bigger the discount needed and the less it charges;
+    tomorrow's lowest price. Before it is published, that is tomorrow's lowest
+    estimated price, but no higher than the past 7 days' average lowest price
+    (from the price history, with a full week); without estimates, that
+    history. The more the coming days look cheaper (estimates, wind, sun:
+    little, medium, or high indication), the bigger the discount needed and the less it charges;
     Settings → Advice has the steps per indication (by default for little:
     20% cheaper → 50%, 30% → 80%, 50% → 100%). The target is only what those
     cheap blocks can charge, so one cheap hour adds a few percent, not a full
@@ -495,14 +516,14 @@ to `main` deploy automatically, run `make verify` before pushing.
   - Hints: a trip that misses very cheap or negative prices ("consider moving
     the trip"), and negative prices while the sun shines (exporting costs
     money: use the solar, or switch the panels off).
-  - No reference yet (tomorrow neither published nor in the outlook, and
-    fewer than 3 days of price history): **No data / no suggestion**.
+  - No reference yet (tomorrow neither published nor estimated, and fewer
+    than 3 days of price history): **No data / no suggestion**.
 - **Sun:** EVCC's local solar forecast for today and tomorrow, in kWh for the
   day and while the car is home (before household use); later days show KNMI's
   national sunshine (% of possible).
 - **Confidence** 1 low / 2 medium / 3 high: 3 against tomorrow's published
-  prices, 2 against the weekly outlook or a week of price history, 1 against a
-  stale outlook or a shorter history. Low-confidence
+  prices, 2 against estimated prices or a week of price history, 1 against a
+  shorter history. Low-confidence
   and no-data advice offer no plan action. Every rule, with a diagram:
   [AUTOMATION.md](AUTOMATION.md#charge-extra-daily-advice).
 - **Create extra plan** opens an editable proposal (charge extra's target in %

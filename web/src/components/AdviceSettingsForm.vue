@@ -84,18 +84,18 @@ async function save() {
         </div>
         <p class="field-hint m-0 mt-n2">
           One recommendation per day with published prices (charge extra, defer, or nothing); later days show
-          the weekly outlook. Charging has three layers: the next departure always, later trips when cheaper
-          (Charge ahead, under Planning), and charge extra on top, set here. EVCC gets the higher target.
-          Advice never changes EVCC by itself.
+          what EVCC's estimated prices expect. Charging has three layers: the next departure always, later
+          trips when cheaper (Charge ahead, under Planning), and charge extra on top, set here. EVCC gets the
+          higher target. Advice never changes EVCC by itself.
         </p>
 
         <fieldset class="stack panel gap-3" data-testid="extra-levels">
           <legend class="small muted">Charge extra</legend>
           <p class="field-hint m-0">
             Charges more when blocks at home are this much cheaper than tomorrow's lowest price (published;
-            before that, what the weekly outlook expects, or the past 7 days' average lowest price), as far as
-            those blocks can. Blocks at or below €0 count for every step. Which steps apply depends on how
-            strongly the coming days look cheaper (weekly outlook, wind, sun).
+            before that, its lowest estimated price from EVCC, but no higher than the past 7 days' average
+            lowest price), as far as those blocks can. Blocks at or below €0 count for every step. Which steps
+            apply depends on how strongly the coming days look cheaper (EVCC's estimates, wind, sun).
           </p>
           <div v-for="l in levels" :key="l.key" class="stack gap-2" :data-testid="`extra-${l.name}`">
             <label class="row small">
@@ -176,8 +176,8 @@ async function save() {
                 <option :value="2">2 — Medium</option>
               </select>
               <span class="field-hint"
-                >3 acts only against tomorrow's published prices; 2 also against the weekly outlook or a week
-                of price history. Low-confidence advice never acts.</span
+                >3 acts only against tomorrow's published prices; 2 also against EVCC's estimated prices or a
+                week of price history. Low-confidence advice never acts.</span
               >
             </label>
           </div>

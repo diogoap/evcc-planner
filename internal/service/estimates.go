@@ -47,13 +47,15 @@ func (s *Service) estimateState(snap evccSnapshot) estimateState {
 		}
 	}
 	check := st.EstimateCheck
+	mismatch := !check.SameSource && (check.Compared < estimateMinCompared || math.Abs(check.Offset) > estimateTolerance)
 	switch {
 	case len(est) == 0:
 		return estimateState{status: "not_configured",
 			detail: "Add a planner forecast in EVCC (Configuration → Planner forecast, e.g. EPEX Predictor) for prices after tomorrow"}
 	case len(st.PriceSlots) == 0:
 		return estimateState{status: "not_configured", detail: "No published prices to compare the estimates with"}
-	case fixedTariff(st.PriceSlots):
+	// A planner forecast can't match a fixed tariff; that explains it.
+	case mismatch && fixedTariff(st.PriceSlots):
 		return estimateState{status: "not_configured", detail: "Not used with a fixed tariff"}
 	case !check.SameSource && check.Compared < estimateMinCompared:
 		return estimateState{status: "error",

@@ -28,12 +28,16 @@ func (p *publishing) State(ctx context.Context) (*evcc.State, error) {
 	if err != nil {
 		return nil, err
 	}
-	var slots []evcc.Rate
+	var slots, estimates []evcc.Rate
 	for _, r := range st.PriceSlots {
 		switch day := localtime.Date(r.Start, ams); {
 		case day == "2026-11-09":
 			r.Value = p.tonight
 		case !p.published:
+			// Before Tuesday's prices are published, EVCC's planner
+			// forecast estimates them: lowest €0.214.
+			r.Value, r.Estimate = 0.214, true
+			estimates = append(estimates, r)
 			continue
 		case day == "2026-11-10" && p.dawn != 0 && r.Start.Before(time.Date(2026, 11, 10, 5, 0, 0, 0, ams)):
 			r.Value = p.dawn
@@ -42,7 +46,7 @@ func (p *publishing) State(ctx context.Context) (*evcc.State, error) {
 		}
 		slots = append(slots, r)
 	}
-	st.PriceSlots, st.Solar = slots, nil
+	st.PriceSlots, st.EstimateSlots, st.Solar = slots, append(estimates, st.EstimateSlots...), nil
 	return st, nil
 }
 
@@ -83,7 +87,8 @@ func TestNewPricesUpdateExtraPlansMadeAutomatically(t *testing.T) {
 			ta := newTestApp(t, "")
 			ta.pastWeek(0.40)
 			// Monday evening at €0.10, Tuesday not published yet: charge extra
-			// to 60% against the outlook, created automatically.
+			// against its lowest estimate (€0.21), created automatically. Every
+			// later day looks dearer than €0.10: the little steps, up to 66%.
 			p := newPublishing(ta, 0.10, c.tuesday)
 			var as map[string]any
 			ta.json("GET", "/api/settings/advice", nil, http.StatusOK, &as)
@@ -92,7 +97,7 @@ func TestNewPricesUpdateExtraPlansMadeAutomatically(t *testing.T) {
 			if err := ta.app.Service.AutoApply(context.Background()); err != nil {
 				t.Fatal(err)
 			}
-			if plan := ta.evccPlan(); plan == nil || plan.Soc != 60 {
+			if plan := ta.evccPlan(); plan == nil || plan.Soc != 66 {
 				t.Fatalf("extra plan before the prices = %+v", plan)
 			}
 			log := &eventLog{ta: ta}

@@ -11,8 +11,8 @@ import (
 // old (AUTOMATION.md, "When data is too old"). Too old EVCC data stops
 // automatic changes; the other sources then show as an error in Settings →
 // Connections and on the Overview's health line. The SoC (socStaleAfter),
-// the outlook's and the weather's contents (outlookMaxAge, weatherMaxAge),
-// and AI plans (aiMaxAge) have their own limits where they are used.
+// the weather's contents (weatherMaxAge), and AI plans (aiMaxAge) have their
+// own limits where they are used; estimated prices come with EVCC's state.
 
 // checksMissed is how many checks in a row may bring no answer before a
 // source's data is too old.

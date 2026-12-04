@@ -86,7 +86,7 @@ const sun = computed(() => {
     <span
       v-if="sun && !hideWeather"
       class="badge"
-      :class="{ 'basis-weekly': sun.knmi && !sun.sunny, 'tone-ok': sun.sunny }"
+      :class="{ dotted: sun.knmi && !sun.sunny, 'tone-ok': sun.sunny }"
       :title="`Sun (${sunSourceNames[advice.sunSource]}): ${sunText(advice)}${sun.sunny ? `, ${cheapHint}` : ''}`"
       data-testid="badge-sun"
     >

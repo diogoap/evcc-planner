@@ -19,11 +19,13 @@ import (
 	"github.com/diogoap/evcc-planner/internal/store"
 )
 
-// Freshness limits for forecast sources.
-const (
-	outlookMaxAge = 8 * 24 * time.Hour // the article is weekly
-	weatherMaxAge = 36 * time.Hour     // KNMI updates several times a day
-)
+// weatherMaxAge is how old KNMI's outlook may be (it updates several times
+// a day).
+const weatherMaxAge = 36 * time.Hour
+
+// minEstimateHours is how much of a day EVCC's estimates must cover to give
+// it a price.
+const minEstimateHours = 20
 
 // AdviceView is the daily advice for the plan window.
 type AdviceView struct {
@@ -44,9 +46,6 @@ type DayAdviceView struct {
 	SolarKWh     *float64             `json:"solarKWh"`     // EVCC forecast, the (remaining) day
 	SolarHomeKWh *float64             `json:"solarHomeKWh"` // ... while the car is home
 	SunSource    string               `json:"sunSource"`    // evcc (local), knmi (national), or empty
-	MarketWind   string               `json:"marketWind,omitempty"`
-	MarketWindGW *float64             `json:"marketWindGW,omitempty"`
-	OutlookNote  string               `json:"outlookNote,omitempty"`
 	Dismissed    bool                 `json:"dismissed"`
 	// Action is the plan action offered (extra_plan or postpone); empty for
 	// weak, no-data, dismissed, or "none" advice.
@@ -168,7 +167,7 @@ func (s *Service) adviceFor(ctx context.Context, date string) (*DayAdviceView, *
 }
 
 // buildAdvice computes the advice view from the plan's blocks, EVCC's
-// published prices, and the stored forecasts.
+// published and estimated prices, and KNMI's weather.
 func (s *Service) buildAdvice(view *PlanView, result planner.Result, socKnown bool) (*AdviceView, error) {
 	settings, err := s.AdviceSettings()
 	if err != nil {
@@ -194,10 +193,6 @@ func (s *Service) buildAdvice(view *PlanView, result planner.Result, socKnown bo
 	if !settings.Enabled {
 		return out, nil
 	}
-	outlook, orec, err := s.outlook()
-	if err != nil {
-		return nil, err
-	}
 	weather, wrec, err := s.weather()
 	if err != nil {
 		return nil, err
@@ -212,7 +207,11 @@ func (s *Service) buildAdvice(view *PlanView, result planner.Result, socKnown bo
 	if snap.state != nil {
 		slots, solar = snap.state.PriceSlots, snap.state.Solar
 	}
-	outlookStale := outlook != nil && now.Sub(outlook.FetchedAt) > outlookMaxAge
+	est := s.estimateState(snap)
+	todayStats, err := s.Store.DayStat(today)
+	if err != nil {
+		return nil, err
+	}
 
 	in := advice.Input{SoCKnown: socKnown, SolarMinKW: planner.MinChargeKW(planParams(view.Settings)), Levels: adviceLevels(settings)}
 	if in.History, err = s.pastLows(today); err != nil {
@@ -229,19 +228,8 @@ func (s *Service) buildAdvice(view *PlanView, result planner.Result, socKnown bo
 		end := localtime.AddDays(start, 1)
 		day.HomeHours = homeHours(result.Blocks, maxTime(start, now), end)
 		day.Price = publishedPrice(slots, maxTime(start, now), end, d.Date == today)
-		if outlook != nil && outlook.Covers(d.Date) {
-			od := outlook.Day(d.Date)
-			if day.Price == nil && od != nil && od.Price != nil {
-				day.Price = &advice.DayPrice{Value: od.Price.EURPerKWh, Basis: advice.BasisEstimate,
-					Detail: estimateDetail(od.Price), Stale: outlookStale}
-			}
-			if day.Price == nil && outlook.Weekly.Price != nil {
-				day.Price = &advice.DayPrice{Value: outlook.Weekly.Price.EURPerKWh, Basis: advice.BasisWeekly,
-					Detail: "weekly average from the Tibber outlook", Stale: outlookStale}
-			}
-			if od != nil {
-				day.Level, day.MarketWind, day.MarketWindGW = od.Level, od.Wind, od.WindGW
-			}
+		if day.Price == nil {
+			day.Price = estimatedPrice(est.slots, start, end)
 		}
 		// Local sun comes from EVCC's solar forecast (today and tomorrow);
 		// later days use KNMI's national sunshine.
@@ -262,7 +250,7 @@ func (s *Service) buildAdvice(view *PlanView, result planner.Result, socKnown bo
 			day.SolarKWh, day.SolarHomeKWh = ptr(round(total, 1)), ptr(round(math.Max(0, home), 1))
 			day.SunshinePct = nil
 			// What the surplus can charge while home, valued as in charging ahead.
-			sc := planner.Solar(solarSlots(solar, slots, from, end, day.Price), from, away, planParams(view.Settings),
+			sc := planner.Solar(solarSlots(solar, slots, est.slots, from, end, day.Price), from, away, planParams(view.Settings),
 				planner.AheadParams{HouseholdKW: view.Settings.HouseholdKW, SolarTaxSaving: view.Settings.SolarTaxSaving})
 			if sc.Pct > 0 {
 				day.Solar = &advice.Solar{Pct: sc.Pct, Price: sc.Price, GridPrice: sc.GridPrice, From: sc.From, Until: sc.Until}
@@ -270,6 +258,12 @@ func (s *Service) buildAdvice(view *PlanView, result planner.Result, socKnown bo
 		}
 		if day.Price != nil && day.Price.Basis == advice.BasisPublished {
 			s.publishedDay(&day, view, result, slots, charging, solar, start, end, socKnown)
+			// Today's whole day from the price history, once EVCC no longer
+			// lists the hours gone by: later days compare with it.
+			if d.Date == today && day.Average == nil && todayStats != nil && todayStats.PriceAvg != nil &&
+				todayStats.PriceHours >= 23 {
+				day.Average = ptr(*todayStats.PriceAvg)
+			}
 		}
 		in.Days = append(in.Days, day)
 	}
@@ -285,10 +279,7 @@ func (s *Service) buildAdvice(view *PlanView, result planner.Result, socKnown bo
 
 	for i, a := range advice.Advise(in) {
 		d := in.Days[i]
-		dv := DayAdviceView{
-			Advice: a, Price: d.Price, MarketWind: d.MarketWind, MarketWindGW: d.MarketWindGW,
-			SolarKWh: d.SolarKWh, SolarHomeKWh: d.SolarHomeKWh,
-		}
+		dv := DayAdviceView{Advice: a, Price: d.Price, SolarKWh: d.SolarKWh, SolarHomeKWh: d.SolarHomeKWh}
 		switch {
 		case d.SolarKWh != nil:
 			dv.SunSource = "evcc"
@@ -297,11 +288,6 @@ func (s *Service) buildAdvice(view *PlanView, result planner.Result, socKnown bo
 		}
 		if weather != nil {
 			dv.Weather = weather.Day(a.Date)
-		}
-		if outlook != nil {
-			if od := outlook.Day(a.Date); od != nil {
-				dv.OutlookNote = od.Note
-			}
 		}
 		dv.Dismissed = dismissed[a.Date] != "" && dismissed[a.Date] == a.Recommendation
 		for j := range adjustments {
@@ -312,7 +298,7 @@ func (s *Service) buildAdvice(view *PlanView, result planner.Result, socKnown bo
 		s.adviceAction(&dv, snap, now)
 		out.Days = append(out.Days, dv)
 	}
-	out.Sources = s.adviceSources(now, slots, solar, outlook, orec, weather, wrec, view.Days)
+	out.Sources = s.adviceSources(now, slots, solar, est, weather, wrec, view.Days)
 	return out, nil
 }
 
@@ -456,11 +442,31 @@ func actionable(a advice.Advice) bool {
 	return !a.NoSuggestion && a.Confidence >= 2 && (a.Recommendation == advice.ChargeExtra || a.Recommendation == advice.Defer)
 }
 
-func estimateDetail(p *forecast.Price) string {
-	if p.Provenance == "converted" {
-		return "Tibber outlook estimate, converted to incl. VAT"
+// estimatedPrice averages EVCC's estimated slots in [from, to), when they
+// cover most of it: the day's estimated level and lowest slot.
+func estimatedPrice(slots []evcc.Rate, from, to time.Time) *advice.DayPrice {
+	var sum, hours float64
+	var low *evcc.Rate
+	for i, r := range slots {
+		start, end := maxTime(r.Start, from), minTime(r.End, to)
+		if !end.After(start) {
+			continue
+		}
+		h := end.Sub(start).Hours()
+		sum += r.Value * h
+		hours += h
+		if low == nil || r.Value < low.Value {
+			low = &slots[i]
+		}
 	}
-	return "Tibber outlook estimate"
+	if hours < minEstimateHours {
+		return nil
+	}
+	minAt := maxTime(low.Start, from)
+	return &advice.DayPrice{
+		Value: math.Round(sum/hours*10000) / 10000, Basis: advice.BasisEstimate, Detail: "EVCC's estimated prices",
+		Min: ptr(low.Value), MinAt: &minAt,
+	}
 }
 
 // publishedPrice averages EVCC's published slots in [from, to); today only
@@ -509,7 +515,7 @@ func homeHours(blocks []planner.Block, from, to time.Time) float64 {
 	return math.Max(0, total.Hours())
 }
 
-func (s *Service) adviceSources(now time.Time, slots []evcc.Rate, solar *evcc.SolarForecast, o *forecast.Outlook, orec *store.ForecastRecord,
+func (s *Service) adviceSources(now time.Time, slots []evcc.Rate, solar *evcc.SolarForecast, est estimateState,
 	w *forecast.Weather, wrec *store.ForecastRecord, days []DayView) []SourceView {
 	var out []SourceView
 	ev := SourceView{Name: "EVCC prices", Kind: "published"}
@@ -553,28 +559,15 @@ func (s *Service) adviceSources(now time.Time, slots []evcc.Rate, solar *evcc.So
 	}
 	out = append(out, sol)
 
-	tib := SourceView{Name: "Tibber outlook", Kind: "estimate"}
-	switch {
-	case o == nil:
-		tib.Status, tib.Detail = "missing", "No weekly outlook yet"
-		if orec != nil && orec.LastError != "" {
-			tib.Status, tib.Detail = "error", orec.LastError
-		}
-	default:
-		tib.Status = "ok"
-		tib.Detail = fmt.Sprintf("Report %s to %s · %s", o.ValidFrom, o.ValidTo, o.Extraction)
-		tib.UpdatedAt = &o.FetchedAt
-		today := localtime.Date(now, s.loc())
-		switch {
-		case orec != nil && orec.LastError != "":
-			tib.Status, tib.Detail = "error", orec.LastError+" (showing the last valid outlook: "+o.ValidFrom+" to "+o.ValidTo+")"
-		case now.Sub(o.FetchedAt) > outlookMaxAge || o.ValidTo < today:
-			tib.Status = "stale"
-		case s.Clients().Forecasts.Article.Name() == "stub" || s.Clients().Forecasts.Extractor.Name() == "pattern":
-			tib.Status = "stub"
-		}
+	es := SourceView{Name: "EVCC estimates", Kind: "estimate", Status: est.status, Detail: est.detail}
+	switch est.status {
+	case "not_configured":
+		es.Status = "missing"
+	case "ok", "stub":
+		snap := s.snapshot()
+		es.UpdatedAt = &snap.okAt
 	}
-	out = append(out, tib)
+	out = append(out, es)
 
 	kn := SourceView{Name: "KNMI weather", Kind: "weather"}
 	switch {
@@ -654,9 +647,9 @@ func minTime(a, b time.Time) time.Time {
 }
 
 // solarSlots are the quarter hours from `from` to `to` with forecast solar
-// power, priced from EVCC's published slot or, without one, the day's price
-// level.
-func solarSlots(solar *evcc.SolarForecast, rates []evcc.Rate, from, to time.Time, day *advice.DayPrice) []planner.Slot {
+// power, priced from EVCC's published slot, else its estimated slot, else
+// the day's price level.
+func solarSlots(solar *evcc.SolarForecast, rates, estimates []evcc.Rate, from, to time.Time, day *advice.DayPrice) []planner.Slot {
 	var out []planner.Slot
 	for t := from.Truncate(15 * time.Minute); t.Before(to); t = t.Add(15 * time.Minute) {
 		start, end := maxTime(t, from), minTime(t.Add(15*time.Minute), to)
@@ -668,9 +661,14 @@ func solarSlots(solar *evcc.SolarForecast, rates []evcc.Rate, from, to time.Time
 			continue
 		}
 		price, ok := 0.0, false
-		for _, r := range rates {
-			if !start.Before(r.Start) && start.Before(r.End) {
-				price, ok = r.Value, true
+		for _, rr := range [][]evcc.Rate{rates, estimates} {
+			for _, r := range rr {
+				if !start.Before(r.Start) && start.Before(r.End) {
+					price, ok = r.Value, true
+					break
+				}
+			}
+			if ok {
 				break
 			}
 		}

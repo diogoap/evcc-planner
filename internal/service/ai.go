@@ -729,6 +729,9 @@ func (s *Service) aiInput(view *PlanView) (aiplan.Input, map[string]string) {
 			in.Prices = append(in.Prices, aiplan.Slot{Start: r.Start, End: r.End, Price: r.Value, Away: isAway(r.Start, r.End)})
 		}
 	}
+	for _, r := range s.estimates() {
+		in.Estimates = append(in.Estimates, aiplan.Slot{Start: r.Start, End: r.End, Price: r.Value, Away: isAway(r.Start, r.End)})
+	}
 	if solar != nil && len(solar.Points) > 0 {
 		for h := now.Truncate(time.Hour); solar.Covers(h.Add(time.Hour)); h = h.Add(time.Hour) {
 			from := maxTime(h, now)
@@ -764,23 +767,6 @@ func (s *Service) aiInput(view *PlanView) (aiplan.Input, map[string]string) {
 		in.Days = append(in.Days, day)
 	}
 
-	if o, _, err := s.outlook(); err == nil && o != nil {
-		ov := &aiplan.Outlook{
-			ValidFrom: o.ValidFrom, ValidTo: o.ValidTo, FetchedAt: o.FetchedAt, Summary: o.Weekly.Summary, Trend: o.Weekly.Trend,
-			Stale: now.Sub(o.FetchedAt) > outlookMaxAge || o.ValidTo < localtime.Date(now, loc),
-		}
-		if o.Weekly.Price != nil {
-			ov.WeeklyPrice = ptr(o.Weekly.Price.EURPerKWh)
-		}
-		for _, d := range o.Days {
-			od := aiplan.OutlookDay{Date: d.Date, Level: d.Level, Wind: d.Wind, Solar: d.Solar, Note: d.Note}
-			if d.Price != nil {
-				od.Price = ptr(d.Price.EURPerKWh)
-			}
-			ov.Days = append(ov.Days, od)
-		}
-		in.Outlook = ov
-	}
 	if w, _, err := s.weather(); err == nil && w != nil {
 		for _, d := range view.Days {
 			if wd := w.Day(d.Date); wd != nil {
@@ -1067,7 +1053,7 @@ func (s *Service) aiDay(dv *DayAdviceView, d aiplan.DayResult, view *PlanView, s
 		for _, b := range view.Blocks {
 			away = append(away, [2]time.Time{b.DepartAt, b.ReturnAt})
 		}
-		sc := planner.Solar(solarSlots(solar, slots, from, until, dv.Price), from, away, params, ap)
+		sc := planner.Solar(solarSlots(solar, slots, s.estimates(), from, until, dv.Price), from, away, params, ap)
 		if sc.Pct < 1 {
 			a.Rationale = append(a.Rationale, "The planner's forecast has too little solar surplus then to charge the car.")
 			break
@@ -1099,7 +1085,7 @@ func (s *Service) checkAIWindow(a *advice.Advice, d aiplan.DayResult, view *Plan
 		}
 	}
 	// Without published prices after the window, the automatic rules'
-	// reference for the last published day: the next day's expected
+	// reference for the last published day: the next day's estimated
 	// lowest, or the past days' average lowest.
 	var fallback *advice.Reference
 	if view.rules != nil && !last.IsZero() {
@@ -1120,14 +1106,20 @@ func (s *Service) checkAIWindow(a *advice.Advice, d aiplan.DayResult, view *Plan
 	}
 	ref := fmt.Sprintf("the lowest price after it (%s/kWh, %s)", priceText(c.Reference.Value), s.clockText(c.LowestAt))
 	switch c.Reference.Basis {
-	case advice.RefOutlook:
-		ref = fmt.Sprintf("%s's expected lowest (%s/kWh)", c.Reference.Day, priceText(c.Reference.Value))
+	case advice.RefEstimate:
+		ref = fmt.Sprintf("%s's estimated lowest (%s/kWh)", c.Reference.Day, priceText(c.Reference.Value))
 	case advice.RefHistory:
 		ref = fmt.Sprintf("the past %d days' average lowest (%s/kWh)", c.Reference.Days, priceText(c.Reference.Value))
 	}
 	if c.OK {
 		a.Rationale = append(a.Rationale, fmt.Sprintf("The cheapest hours in this window cost %s/kWh, %s below %s.",
 			priceText(c.Price), priceText(c.Reference.Value-c.Price), ref))
+		// Against estimates or history, never sure enough to act by itself
+		// (auto-apply needs 3 by default).
+		if c.Reference.Basis != advice.RefPublished && a.Confidence > 2 {
+			a.Confidence = 2
+			a.Rationale = append(a.Rationale, "Confidence 2: the comparison isn't with published prices.")
+		}
 		return
 	}
 	a.Recommendation, a.TargetSoC, a.ExtraPct, a.Blocks = advice.None, 0, 0, nil

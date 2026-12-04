@@ -276,18 +276,21 @@ on the price chart, labelled as an estimate.
 
 Daily advice gives one recommendation for each day with **published prices**
 (today, and tomorrow from about 14:00): **Defer**, **Charge extra**, **Charge
-extra from solar**, or nothing. Later days only show what the weekly outlook
-expects ("Looks cheaper", "Looks dearer", "Similar"); their signals feed the
-indication below.
+extra from solar**, or nothing. Later days only show what EVCC's estimated
+prices expect ("Looks cheaper", "Looks dearer", "Similar"): the day's
+estimated average against today's whole-day average, by 8%. Their signals feed
+the indication below. Estimates come from EVCC's planner forecast (such as
+EPEX Predictor), checked against the published prices, and are never treated
+as published.
 
 ```mermaid
 flowchart TD
-    P{Day's prices<br/>published?} -- no --> O[Show the outlook:<br/>looks cheaper / dearer / similar]
+    P{Day's prices<br/>published?} -- no --> O[Show the estimates:<br/>looks cheaper / dearer / similar]
     P -- yes --> D{Tomorrow published, and its<br/>lowest price ≥ 8% below<br/>today's lowest at home?}
     D -- yes --> DC{Charge covers the<br/>trips until then?}
     DC -- yes --> DEF[Defer: charge only the trips;<br/>keep plugged in for the sun<br/>if it is cheaper still]
     DC -- no --> KEEP[Keep the plan]
-    D -- no --> R{Reference: tomorrow's<br/>lowest price: published, else<br/>expected by the outlook, else<br/>the past 7 days' average lowest}
+    D -- no --> R{Reference: tomorrow's<br/>lowest price: published, else<br/>its lowest estimate, no higher<br/>than the past 7 days' average<br/>lowest, else that history}
     R -- none --> NS[No suggestion yet]
     R -- found --> I[Indication of cheaper days<br/>ahead: little / medium / high]
     I --> S[That level's steps:<br/>blocks ≥ X% below the reference<br/>charge up to Y%]
@@ -306,27 +309,27 @@ flowchart TD
   minus the tax not paid on own solar** (€0.11/kWh), and the rest from the
   grid at the slot price, as in [charging ahead](#charge-ahead-for-later-trips).
 - **Reference:** tomorrow's **lowest published price** when all of tomorrow
-  is published. Before that, the strongest of:
-  1. the lowest the **weekly outlook** expects for tomorrow from its
-     **estimate** for that day;
-  2. the **average of each day's lowest price over the past 7 days** (the
-     [price history](FEATURES.md#price-history), complete days only), with a
-     full week;
-  3. the lowest the outlook expects for tomorrow from its **weekly average**;
-  4. that history with 3 to 6 days.
+  is published. Before that:
+  1. tomorrow's **lowest estimated price** (EVCC's estimates covering at
+     least 20 hours of the day), but **no higher than the average of each
+     day's lowest price over the past 7 days** (the
+     [price history](FEATURES.md#price-history), complete days only) when the
+     history has a full week: forecasts are smoother than real prices, so
+     their lowest tends to be too high. When the history is lower, it is the
+     reference;
+  2. without an estimate, that history with 3 to 7 days.
 
-  The outlook gives daily averages, so its value is scaled by the advised
-  day's own lowest-to-average ratio (bounded to 0.3–1). Example: Wednesday's
-  prices average €0.30 with a lowest of €0.22, and the outlook's weekly
-  average is €0.40, so Thursday's expected lowest is about €0.29 (€0.40 ×
-  0.73). Without any of these there is no suggestion yet.
+  Example: EVCC estimates Wednesday's lowest at €0.24 and the past week's
+  lowest prices average €0.30: the reference is €0.24; with a week averaging
+  €0.20 it is €0.20. Without either there is no suggestion yet.
 - **Discount** of a block: (reference − its price) / the reference (at least
   €0.01). Blocks at or below **€0** count for every step: −€0.20 is cheaper
   than −€0.10.
 - **Indication of cheaper days ahead**, from the days after the reference that
-  have at least an hour at home: a day signals cheaper prices with an outlook
-  estimate at least 8% below today's average (or ranked the week's cheapest),
-  or with wind (KNMI Bft 5, or high market wind) or sun (60% of possible
+  have at least an hour at home: a day signals cheaper prices with an
+  estimated average at least 8% below the advised day's whole-day average
+  (for today, from the price history once EVCC no longer lists the hours gone
+  by; else the hours left), or with wind (KNMI Bft 5) or sun (60% of possible
   sunshine, or 5% of SoC from EVCC's forecast) unless its estimate is 8%
   dearer. **High:** a cheaper estimate together with wind or sun. **Medium:**
   one of them. **Little:** none, or no data.
@@ -378,10 +381,10 @@ flowchart TD
 - **Sun too weak to charge:** when the day has at least 3 kWh of sun while the
   car is home but none of it reaches the charger's minimum above household
   use (6 of 16 A, about 1.4 kW at 3.68 kW), the advice's Why? says so.
-- **Confidence:** 3 against tomorrow's published prices, 2 against the
-  outlook or a week of price history, 1 against a stale outlook or a shorter
-  history. Plan actions need 2; auto-apply needs its minimum confidence (3 by
-  default, so it acts on the outlook or the history only when set to 2).
+- **Confidence:** 3 against tomorrow's published prices, 2 against estimated
+  prices or a week of price history, 1 against a shorter history. Plan
+  actions need 2; auto-apply needs its minimum confidence (3 by default, so it
+  acts on estimates or the history only when set to 2).
 - Less than 1% of SoC is not worth advising on.
 
 ## When new prices arrive
@@ -488,9 +491,11 @@ flowchart TD
   later, within the published prices (it is cut at the last published
   price), at most a day long; charge extra from solar needs a window on a
   day with EVCC's solar forecast and enough surplus to charge; defer needs a
-  later day of the plan, and only today may pause cheap-grid charging; days
-  outside the plan are left out. Prices, energy, and solar figures shown
-  with the advice are the planner's own, never the model's.
+  later day of the plan, and only today may pause cheap-grid charging; a
+  defer to a day without published prices gets at most confidence 2 (its
+  prices are estimates); days outside the plan are left out. Prices, energy,
+  and solar figures shown with the advice are the planner's own, never the
+  model's.
 - **Charge ahead only when it saves money:** the target for the next
   departure may ask for more than that trip's own minimum. The planner
   checks the price of that extra charge each time it plans (the charge and
@@ -515,8 +520,11 @@ flowchart TD
   the AI's charge extra at the window's cheapest hours for the charge it
   adds, and compares that with the lowest published price in the 24 hours
   after the window (the next night is in it); with no published price after
-  the window, with the automatic rules' reference: the next day's expected
-  lowest, or the past days' average lowest. Unless the window is at least
+  the window, with the automatic rules' reference: the next day's lowest
+  estimate (no higher than a full week's average lowest), or the past days'
+  average lowest. Against anything but published prices it passes with at
+  most confidence 2, so auto-apply (3 by default) never acts on estimates.
+  Unless the window is at least
   the **minimum saving** (€0.05/kWh) cheaper, the day has no extra charge:
   nothing to create, and auto-apply makes no plan. The day says why, with
   the AI's advice under it: "No extra charge: the cheapest hours in this
@@ -556,7 +564,7 @@ flowchart TD
 | `{{daily_needs}}` | Per day: trips, km, kWh, the charge its departures need, the first departure's target, and the hours at home. |
 | `{{energy_prices}}` | EVCC's published prices, every slot, per hour, marking hours the car is away, with each day's lowest, average, and highest. |
 | `{{solar_forecast}}` | EVCC's local solar forecast per hour (today and tomorrow), with each day's kWh in total and while the car is home, and per hour the surplus the car can use and what its kWh costs (the hour's price minus the tax not paid on own solar), or "too little to charge". |
-| `{{tibber_outlook}}` | Tibber's weekly outlook: period, summary, trend, weekly average, and each day's estimate, level, wind, and sun. |
+| `{{price_estimates}}` | EVCC's estimated prices after the published ones (its planner forecast), marked as estimates: per day the lowest (and when), average, and highest, and each hour's average. A saved prompt with the old `{{tibber_outlook}}` gets these. |
 | `{{weather}}` | KNMI's outlook per day: wind, sunshine, temperature, rain chance. |
 | `{{history}}` | The past 30 days from the price history (prices, driving, energy, wind, sun) with their averages. |
 | `{{automatic_plan}}` | What the automatic rules would do, for comparison (not in the default prompt). |
@@ -571,8 +579,7 @@ flowchart TD
   sent and what came back**); runs are deleted with the activity log, keeping
   the last good one.
 - **Model:** any OpenRouter model with strict structured outputs (default
-  `~anthropic/claude-haiku-latest`; e.g. `~openai/gpt-luna-latest`), separate
-  from the forecast's model under Settings → Connections. Without `OPENROUTER_API_KEY` there are
+  `~anthropic/claude-haiku-latest`; e.g. `~openai/gpt-luna-latest`). Without `OPENROUTER_API_KEY` there are
   no runs; demo mode has a labelled stand-in that repeats the automatic
   rules.
 - **Cost:** the default prompt with a week of data is about 3,000 tokens, the
@@ -880,7 +887,8 @@ Settings → Connections.
 | SoC reading (not live) | 3 hours | Still planned with | Ready card: "Last known, … from Home Assistant" |
 | Home Assistant | No answer at the last 3 checks (30 minutes by default) | The SoC comes from EVCC while plugged in, otherwise the last known | Its connection, health line |
 | Calendars | No sync for 3 syncs (3 hours by default) | Trips stay as last synced | Its connection ("6 events, last synced 19:00"), health line |
-| Tibber outlook | No fetch for 2 days; contents older than 8 days or past their week | Advice keeps the last outlook; from old contents with confidence 1 | Its connection and the health line (fetch); the advice's sources (contents) |
+| Estimated prices | Come with EVCC's state | Unused while EVCC is too old, or when they don't match the published prices (EVCC's charge or tax differs from the tariff's) | The Price forecast connection and the health line; the advice's sources |
+| Tibber outlook | No fetch for 2 days | No longer used by the advice | Its connection and the health line |
 | KNMI weather | No fetch for 2 days; an outlook issued more than 36 hours ago | Advice keeps the last outlook, marked stale | Its connection and the health line (fetch); the advice's sources (outlook) |
 | Outside temperature (car climate) | 2 hours | Heating and cooling skip the departure | Settings → Climate ("Unknown · … was last updated 05:12, more than 2 hours ago") |
 | AI plan | 30 hours | The automatic rules apply | AI plan row on the Overview |
@@ -930,7 +938,7 @@ Settings → **Advice → Automatic rules** (greyed out in AI mode):
 | Daily advice | On | Shows a recommendation for each published day. AI mode always shows the AI's. |
 | Charge extra steps | See [Charge extra](#charge-extra-daily-advice) | Per indication of cheaper days ahead: on/off and three steps (% cheaper → target SoC). |
 | Automatically create plans from daily advice | Off | Once on today's advice (again after new prices in Automatic mode): charge extra's target, ready by the next departure (no later than the last published price), and ended then. On plug-in and Automatic mode only (AI mode has its own, under AI). The next trip's plan and charge ahead come from the trip plan mode, not from here. |
-| Minimum confidence | 3 | 2 also acts against the weekly outlook or a week of price history. |
+| Minimum confidence | 3 | 2 also acts against EVCC's estimated prices or a week of price history. |
 | Also postpone | Off | Pauses cheap-grid charging when today's advice is to defer. |
 
 Settings → **Advice → AI mode** (see [AI mode](#ai-mode); greyed out in the other modes,

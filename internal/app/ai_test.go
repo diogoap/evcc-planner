@@ -99,14 +99,14 @@ func TestAISettingsAndPreview(t *testing.T) {
 		t.Fatalf("defaults = %+v", v)
 	}
 	// The models offered, sorted by name ignoring the "~", with the default
-	// and each one's price and cost per typical run (7,000 tokens in, 4,500 out).
+	// and each one's price and cost per typical run (7,500 tokens in, 4,500 out).
 	ids := make([]string, len(v.Models))
 	for i, m := range v.Models {
 		ids[i] = m.ID
 		if m.InputPerM <= 0 || m.OutputPerM <= 0 || m.RunUSD <= 0 {
 			t.Errorf("%s has no price: %+v", m.ID, m)
 		}
-		if m.ID == model.DefaultAIModel && math.Abs(m.RunUSD-0.00295) > 1e-9 {
+		if m.ID == model.DefaultAIModel && math.Abs(m.RunUSD-0.003) > 1e-9 {
 			t.Errorf("default model run = %v", m.RunUSD)
 		}
 	}

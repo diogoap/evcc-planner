@@ -103,10 +103,13 @@ const rows = computed(() => {
             class="badge tone-ok"
             :title="r.good"
             data-testid="price-min"
-            ><AppIcon name="bolt" />€{{ r.price.min.toFixed(2) }} min</span
+            ><AppIcon name="bolt" />{{ r.price.basis === 'published' ? '' : '~' }}€{{
+              r.price.min.toFixed(2)
+            }}
+            min</span
           ><span v-if="r.price?.min != null && r.good" class="sr-only">. {{ r.good }}</span>
           <span v-else-if="r.price?.min != null" class="small muted num" data-testid="price-min"
-            >€{{ r.price.min.toFixed(2) }} min</span
+            >{{ r.price.basis === 'published' ? '' : '~' }}€{{ r.price.min.toFixed(2) }} min</span
           >
         </span>
         <span v-if="r.advice" class="wl-weather">

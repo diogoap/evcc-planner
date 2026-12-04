@@ -136,7 +136,7 @@ const reference = computed(() => referenceText(props.advice))
       <span
         v-if="indication"
         class="badge"
-        :title="`How strongly the coming days look cheaper (weekly outlook, wind, sun): ${indication.toLowerCase()}`"
+        :title="`How strongly the coming days look cheaper (EVCC's estimates, wind, sun): ${indication.toLowerCase()}`"
         data-testid="advice-indication"
       >
         Cheaper days ahead: {{ indication.toLowerCase() }}
@@ -255,7 +255,6 @@ const reference = computed(() => referenceText(props.advice))
       <summary class="small">Why?</summary>
       <ul class="small list-indent my-2">
         <li v-for="r in advice.rationale" :key="r">{{ r }}</li>
-        <li v-if="advice.outlookNote">Outlook: {{ advice.outlookNote }}</li>
         <li v-if="advice.price">Price basis: {{ advice.price.detail }}.</li>
       </ul>
       <div class="small muted mb-1">Sources</div>
