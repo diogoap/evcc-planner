@@ -208,10 +208,6 @@ func (s *Service) buildAdvice(view *PlanView, result planner.Result, socKnown bo
 		slots, solar = snap.state.PriceSlots, snap.state.Solar
 	}
 	est := s.estimateState(snap)
-	todayStats, err := s.Store.DayStat(today)
-	if err != nil {
-		return nil, err
-	}
 
 	in := advice.Input{SoCKnown: socKnown, SolarMinKW: planner.MinChargeKW(planParams(view.Settings)), Levels: adviceLevels(settings)}
 	if in.History, err = s.pastLows(today); err != nil {
@@ -258,12 +254,6 @@ func (s *Service) buildAdvice(view *PlanView, result planner.Result, socKnown bo
 		}
 		if day.Price != nil && day.Price.Basis == advice.BasisPublished {
 			s.publishedDay(&day, view, result, slots, charging, solar, start, end, socKnown)
-			// Today's whole day from the price history, once EVCC no longer
-			// lists the hours gone by: later days compare with it.
-			if d.Date == today && day.Average == nil && todayStats != nil && todayStats.PriceAvg != nil &&
-				todayStats.PriceHours >= 23 {
-				day.Average = ptr(*todayStats.PriceAvg)
-			}
 		}
 		in.Days = append(in.Days, day)
 	}

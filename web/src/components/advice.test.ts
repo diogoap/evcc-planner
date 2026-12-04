@@ -46,7 +46,12 @@ const advice = (over: Partial<DayAdvice>): DayAdvice => ({
 
 const sources: AdviceSource[] = [
   { name: 'EVCC prices', kind: 'published', status: 'ok', detail: 'Published through Tue 10 Nov' },
-  { name: 'Tibber outlook', kind: 'estimate', status: 'stale', detail: 'Report 2026-11-02 to 2026-11-08' },
+  {
+    name: 'KNMI weather',
+    kind: 'weather',
+    status: 'stale',
+    detail: 'National outlook: wind, and sunshine after EVCC’s forecast',
+  },
 ]
 
 const dates = ['2026-11-09', '2026-11-10', '2026-11-11']
@@ -132,7 +137,7 @@ describe('AdviceCard', () => {
     expect(card(advice({})).find('[data-testid=advice-away]').exists()).toBe(false)
   })
 
-  it('shows what the outlook expects for days not published yet', () => {
+  it('shows what EVCC’s estimates expect for days not published yet', () => {
     const w = card(
       advice({
         recommendation: 'none',
@@ -141,9 +146,10 @@ describe('AdviceCard', () => {
         targetSoc: undefined,
         indication: undefined,
         reference: undefined,
-        outlook: 'cheaper',
+        estimateTrend: 'cheaper',
         action: undefined,
-        summary: 'Not published yet. The outlook expects about €0.25/kWh, 17% below today.',
+        summary:
+          'Not published yet. EVCC’s lowest estimate is about €0.25/kWh, 11% below Tuesday’s lowest (€0.28).',
       }),
     )
     expect(w.get('[data-testid=advice-label]').text()).toBe('Looks cheaper (not published yet)')
@@ -230,7 +236,7 @@ describe('AdviceCard', () => {
     const w = card(
       advice({
         action: undefined,
-        price: { value: 0.298, basis: 'estimate', detail: 'Tibber outlook estimate', stale: true },
+        price: { value: 0.298, basis: 'estimate', detail: 'EVCC’s estimated prices', stale: false },
         adjustment: {
           id: 7,
           kind: 'extra_plan',
@@ -246,7 +252,7 @@ describe('AdviceCard', () => {
         },
       }),
     )
-    expect(w.get('[data-testid=advice-basis]').text()).toBe('Estimate · stale')
+    expect(w.get('[data-testid=advice-basis]').text()).toBe('Estimate')
     expect(w.get('[data-testid=advice-adjustment]').text()).toContain(
       'Extra plan active: 70% by Tue 10 Nov, 07:48',
     )
@@ -325,7 +331,7 @@ describe('AdviceBadges', () => {
           recommendation: 'defer',
           targetSoc: undefined,
           confidence: 1,
-          price: { value: 0.298, basis: 'estimate', detail: 'Tibber outlook estimate', stale: false },
+          price: { value: 0.298, basis: 'estimate', detail: 'EVCC’s estimated prices', stale: false },
           solarKWh: null,
           solarHomeKWh: null,
           sunSource: 'knmi',

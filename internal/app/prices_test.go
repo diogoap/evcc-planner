@@ -232,7 +232,7 @@ func TestNewPricesNotifyWhileUnplugged(t *testing.T) {
 	ta.pastWeek(0.40)
 	ta.notifications(func(s map[string]any) { s["questions"] = false })
 	p := newPublishing(ta, 0.10, 0.05)
-	// Monday evening: charge extra tonight against the outlook, in the same
+	// Monday evening: charge extra tonight against Tuesday's estimates, in the same
 	// message as the trip's plug-in reminder.
 	ta.check()
 	ta.expectSent("Plug in to charge cheaply")

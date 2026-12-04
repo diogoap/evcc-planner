@@ -76,11 +76,11 @@ export function adviceLabel(a: DayAdvice, day?: Day, target?: Target | null): La
   if (day?.status === 'completed')
     return { text: 'Completed', short: 'Completed', tone: 'muted', icon: 'check' }
   // Days without published prices show what EVCC's estimates expect.
-  if (a.outlook === 'cheaper')
+  if (a.estimateTrend === 'cheaper')
     return { text: 'Looks cheaper (not published yet)', short: 'Cheaper?', tone: 'muted', icon: 'arrow-down' }
-  if (a.outlook === 'dearer')
+  if (a.estimateTrend === 'dearer')
     return { text: 'Looks dearer (not published yet)', short: 'Dearer?', tone: 'muted', icon: 'tag' }
-  if (a.outlook === 'similar')
+  if (a.estimateTrend === 'similar')
     return { text: 'Looks similar (not published yet)', short: 'Similar?', tone: 'muted', icon: 'dash' }
   if (a.noSuggestion)
     return { text: 'No data / no suggestion', short: 'No data', tone: 'muted', icon: 'dash' }

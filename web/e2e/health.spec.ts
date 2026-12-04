@@ -63,7 +63,8 @@ test('an outage shows on the Overview until the service works again', async ({ p
   await page.goto('/settings?tab=connections')
   await fault.selectOption({ label: 'Works' })
   await homeAssistant.getByRole('button', { name: 'Check now' }).click()
-  await expect(page.getByText('Home Assistant works')).toBeVisible()
+  // Exact: the toast from switching the fault off may still show ("works again").
+  await expect(page.getByText('Home Assistant works', { exact: true })).toBeVisible()
   await expect(homeAssistant).toContainText('Stub')
   await page.goto('/')
   await expect(page.getByTestId('ready-headline')).toBeVisible()

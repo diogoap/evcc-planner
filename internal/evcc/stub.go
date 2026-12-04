@@ -254,22 +254,19 @@ func (s *Stub) estimateSlots(now time.Time, published []Rate) []Rate {
 	return out
 }
 
-// stubEstimate is the demo's estimated price: the daily curve shifted per
-// weekday, without the quarter-hour jitter, and off by a slow error.
-// Wednesday is estimated calm and dark: no cheap hours, so Tuesday's windy
-// night is worth charging extra in.
+// stubEstimate is the demo's estimated price: a calm, dark week, the daily
+// curve flattened and lifted so even the cheapest hours stay around €0.41–0.44
+// (shifted a little per weekday), without the quarter-hour jitter, and off
+// by a slow error. Tuesday's windy night is worth charging extra in.
 func stubEstimate(t time.Time) float64 {
 	h := float64(t.Hour()) + float64(t.Minute())/60 + 7.5/60
 	err := 0.006 * math.Sin(float64(t.YearDay())*1.7+h/6)
-	v := stubCurve(h) + stubDayLevel[t.Weekday()] + err
-	if t.Weekday() == time.Wednesday {
-		v = 0.42 + (stubCurve(h)-0.172)*0.5 + err
-	}
+	v := 0.42 + (stubCurve(h)-0.172)*0.5 + stubDayLevel[t.Weekday()]*0.5 + err
 	return math.Round(v*10000) / 10000
 }
 
 // stubDayLevel shifts each weekday's prices, so the demo week has cheaper and
-// dearer days (windy Tuesday, calm Thursday) that match the demo outlook.
+// dearer days (windy Tuesday, calm Thursday) that match the demo weather.
 var stubDayLevel = map[time.Weekday]float64{
 	time.Monday: 0.02, time.Tuesday: -0.035, time.Wednesday: 0, time.Thursday: 0.045,
 	time.Friday: -0.005, time.Saturday: -0.02, time.Sunday: -0.025,

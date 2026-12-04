@@ -154,8 +154,7 @@ type Day struct {
 	Away      []Away
 	// Lowest and Average are the day's lowest and average published price,
 	// when all of the day is published (Lowest is the reference for the day
-	// before). For today, Average may come from the price history once EVCC
-	// no longer lists the hours gone by: later days compare with it.
+	// before).
 	Lowest  *float64
 	Average *float64
 	// StartSoC is the projected SoC when the day's charging can start (nil:
@@ -262,9 +261,9 @@ type Advice struct {
 	// ExportHint says what to do with solar while prices are negative.
 	AwayHint   string `json:"awayHint,omitempty"`
 	ExportHint string `json:"exportHint,omitempty"`
-	// Outlook is how a day without published prices compares with today:
-	// cheaper, dearer, or similar (by EVCC's estimated prices).
-	Outlook string `json:"outlook,omitempty"`
+	// EstimateTrend is how a day without published prices compares with
+	// today: cheaper, dearer, or similar (by EVCC's estimated prices).
+	EstimateTrend string `json:"estimateTrend,omitempty"`
 	// Solar marks charge extra from solar: keep the car plugged in while the
 	// sun shines (SolarFrom to SolarUntil), for up to SolarPct. It counts at
 	// SolarPrice (the grid price minus the tax not paid on own solar), while
@@ -331,7 +330,7 @@ func adviseDay(in Input, i int) Advice {
 	}
 	a.Confidence = refConfidence(ref)
 	a.Rationale = append(a.Rationale, "Compared with "+ref.Detail+".")
-	ind, lines := indication(in, i, ref.Basis != RefHistory)
+	ind, lines := indication(in, i, ref)
 	a.Indication = ind
 	a.Rationale = append(a.Rationale, lines...)
 	level := in.Levels[ind]
@@ -374,33 +373,49 @@ func adviseDay(in Input, i int) Advice {
 func laterDay(in Input, i int, a Advice) Advice {
 	d := in.Days[i]
 	a = noSuggestion(a, "Prices for this day aren't published yet (around 14:00 the day before).")
-	today := in.Days[0]
-	if d.Price == nil || d.Price.Basis != BasisEstimate || today.Price == nil || today.Price.Basis != BasisPublished {
+	base, day, ok := publishedLowest(in)
+	if d.Price == nil || d.Price.Basis != BasisEstimate || d.Price.Min == nil || !ok {
 		return a
 	}
-	base := baseline(today)
-	diff := (d.Price.Value - base) / math.Max(math.Abs(base), minReference)
+	low := *d.Price.Min
+	diff := (low - base) / math.Max(math.Abs(base), minReference)
 	switch {
 	case diff <= -Threshold:
-		a.Outlook = "cheaper"
-		a.Summary = fmt.Sprintf("Not published yet. EVCC's estimate is about €%.2f/kWh on average, %.0f%% below today.", d.Price.Value, -diff*100)
+		a.EstimateTrend = "cheaper"
+		a.Summary = fmt.Sprintf("Not published yet. EVCC's lowest estimate is about €%.2f/kWh, %.0f%% below %s lowest (€%.2f).",
+			low, -diff*100, day, base)
 	case diff >= Threshold:
-		a.Outlook = "dearer"
-		a.Summary = fmt.Sprintf("Not published yet. EVCC's estimate is about €%.2f/kWh on average, %.0f%% above today.", d.Price.Value, diff*100)
+		a.EstimateTrend = "dearer"
+		a.Summary = fmt.Sprintf("Not published yet. EVCC's lowest estimate is about €%.2f/kWh, %.0f%% above %s lowest (€%.2f).",
+			low, diff*100, day, base)
 	default:
-		a.Outlook = "similar"
-		a.Summary = fmt.Sprintf("Not published yet. EVCC's estimate is about €%.2f/kWh on average, like today.", d.Price.Value)
+		a.EstimateTrend = "similar"
+		a.Summary = fmt.Sprintf("Not published yet. EVCC's lowest estimate is about €%.2f/kWh, like %s lowest (€%.2f).", low, day, base)
 	}
 	return a
 }
 
-// baseline is a published day's average to compare later days with: the
-// whole day's, else (today, without the hours gone by) the remaining hours'.
-func baseline(d Day) float64 {
-	if d.Average != nil {
-		return *d.Average
+// publishedLowest is what later days' estimates compare with, lowest with
+// lowest: the lowest price of the last day published in full (tomorrow once
+// published, else today), else today's lowest still to come; with the
+// day's possessive name ("Saturday's", "today's").
+func publishedLowest(in Input) (float64, string, bool) {
+	for j := len(in.Days) - 1; j >= 0; j-- {
+		if d := in.Days[j]; d.Published && d.Lowest != nil {
+			return *d.Lowest, possessive(j, d), true
+		}
 	}
-	return d.Price.Value
+	if len(in.Days) > 0 && in.Days[0].Published && in.Days[0].Price != nil && in.Days[0].Price.Min != nil {
+		return *in.Days[0].Price.Min, "today's", true
+	}
+	return 0, "", false
+}
+
+func possessive(i int, d Day) string {
+	if i == 0 {
+		return "today's"
+	}
+	return name(d) + "'s"
 }
 
 // deferDay advises waiting for the next day when its lowest price is
@@ -495,15 +510,14 @@ func refConfidence(r *Reference) int {
 
 // indication is how strongly the days after the reference look cheaper,
 // from EVCC's estimated prices and the wind and sun forecasts. A day signals
-// cheaper prices with an estimated average at least Threshold below this
-// day's whole-day average, or with wind (KNMI Bft 5) or sun (60% of
-// possible sunshine, or 5% of SoC from the local forecast) unless its
-// estimate is dearer. Both together make a high indication, one a medium,
-// none a little.
-func indication(in Input, i int, nextPublished bool) (string, []string) {
-	d := in.Days[i]
+// cheaper prices with a lowest estimate at least Threshold below the
+// reference (the next chance to charge, lowest with lowest), or with wind
+// (KNMI Bft 5) or sun (60% of possible sunshine, or 5% of SoC from the local
+// forecast) unless its lowest estimate is dearer. Both together make a high
+// indication, one a medium, none a little.
+func indication(in Input, i int, ref *Reference) (string, []string) {
 	from := i + 1
-	if nextPublished {
+	if ref.Basis != RefHistory {
 		from = i + 2
 	}
 	level := 0
@@ -513,15 +527,14 @@ func indication(in Input, i int, nextPublished bool) (string, []string) {
 			continue
 		}
 		cheaper, dearer := false, false
-		if l.Price != nil && l.Price.Basis == BasisEstimate && d.Price != nil {
-			base := baseline(d)
-			margin := Threshold * math.Abs(base)
-			cheaper = l.Price.Value <= base-margin
-			dearer = l.Price.Value >= base+margin
+		if l.Price != nil && l.Price.Basis == BasisEstimate && l.Price.Min != nil {
+			margin := Threshold * math.Max(math.Abs(ref.Value), minReference)
+			cheaper = *l.Price.Min <= ref.Value-margin
+			dearer = *l.Price.Min >= ref.Value+margin
 		}
 		var why []string
 		if cheaper {
-			why = append(why, fmt.Sprintf("estimate about €%.2f", l.Price.Value))
+			why = append(why, fmt.Sprintf("lowest estimate about €%.2f", *l.Price.Min))
 		}
 		windy := l.WindBft != nil && *l.WindBft >= 5
 		sunny := (l.SunshinePct != nil && *l.SunshinePct >= 60) || (l.Solar != nil && l.Solar.Pct >= 5)

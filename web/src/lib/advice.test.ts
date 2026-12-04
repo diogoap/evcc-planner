@@ -51,9 +51,11 @@ describe('adviceLabel', () => {
     )
     // Days not published yet show what the estimates expect instead of "no data".
     const later = { noSuggestion: true, confidence: 0 }
-    expect(adviceLabel(advice({ ...later, outlook: 'cheaper' })).short).toBe('Cheaper?')
-    expect(adviceLabel(advice({ ...later, outlook: 'dearer' })).text).toBe('Looks dearer (not published yet)')
-    expect(adviceLabel(advice({ ...later, outlook: 'similar' })).icon).toBe('dash')
+    expect(adviceLabel(advice({ ...later, estimateTrend: 'cheaper' })).short).toBe('Cheaper?')
+    expect(adviceLabel(advice({ ...later, estimateTrend: 'dearer' })).text).toBe(
+      'Looks dearer (not published yet)',
+    )
+    expect(adviceLabel(advice({ ...later, estimateTrend: 'similar' })).icon).toBe('dash')
     expect(adviceLabel(advice({ recommendation: 'defer' })).text).toBe('Defer optional charging')
     expect(adviceLabel(advice({ noSuggestion: true, confidence: 0 })).text).toBe('No data / no suggestion')
     expect(adviceLabel(advice({}), day({ status: 'completed' })).text).toBe('Completed')

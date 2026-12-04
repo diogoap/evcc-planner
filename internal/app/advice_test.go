@@ -31,7 +31,7 @@ type adviceDay struct {
 	Confidence     int    `json:"confidence"`
 	Indication     string `json:"indication"`
 	TargetSoC      int    `json:"targetSoc"`
-	Outlook        string `json:"outlook"`
+	EstimateTrend  string `json:"estimateTrend"`
 	Summary        string `json:"summary"`
 	Reference      *struct {
 		Value float64 `json:"value"`
@@ -175,11 +175,11 @@ func TestDemoAdviceUsesPublishedPricesFirst(t *testing.T) {
 	}
 	// Later days are not published: no recommendation, only what EVCC's
 	// estimates expect, with each day's lowest estimate.
-	if !wed.NoSuggestion || wed.Action != "" || wed.Price.Basis != "estimate" || wed.Outlook != "dearer" ||
+	if !wed.NoSuggestion || wed.Action != "" || wed.Price.Basis != "estimate" || wed.EstimateTrend != "dearer" ||
 		wed.Price.Min == nil || *wed.Price.Min < 0.40 {
 		t.Errorf("Wednesday = %+v", wed)
 	}
-	if thu.Outlook == "" || !strings.HasPrefix(thu.Summary, "Not published yet. EVCC's estimate is about €0.") {
+	if thu.EstimateTrend == "" || !strings.HasPrefix(thu.Summary, "Not published yet. EVCC's lowest estimate is about €0.") {
 		t.Errorf("Thursday = %+v", thu)
 	}
 	if thu.Price == nil || thu.Price.Basis != "estimate" || thu.Price.Min == nil || thu.Price.MinAt == "" {

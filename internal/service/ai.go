@@ -1016,7 +1016,7 @@ func (s *Service) aiDay(dv *DayAdviceView, d aiplan.DayResult, view *PlanView, s
 		Rationale: append([]string{}, d.Rationale...), LaterChargePct: dv.LaterChargePct, ExportHint: dv.ExportHint,
 	}
 	if dv.Price == nil || dv.Price.Basis != advice.BasisPublished {
-		a.Outlook = dv.Outlook
+		a.EstimateTrend = dv.EstimateTrend
 	}
 	var slots []evcc.Rate
 	var solar *evcc.SolarForecast

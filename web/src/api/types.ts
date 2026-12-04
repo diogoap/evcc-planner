@@ -395,7 +395,7 @@ export interface DayAdvice {
   /** What to do with solar while prices are negative. */
   exportHint?: string
   /** Days without published prices: how EVCC's estimates compare with today. */
-  outlook?: 'cheaper' | 'dearer' | 'similar'
+  estimateTrend?: 'cheaper' | 'dearer' | 'similar'
   summary: string
   rationale: string[]
   compareDate?: string

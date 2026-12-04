@@ -264,8 +264,8 @@ async function save() {
               <option :value="2">2 — Medium</option>
             </select>
             <span class="field-hint"
-              >The AI gives 3 for decisions on published prices, 2 on the outlook or a full price history.
-              Low-confidence advice never acts.</span
+              >The AI gives 3 for decisions on published prices, 2 on estimated prices or a full price
+              history. Low-confidence advice never acts.</span
             >
           </label>
         </div>

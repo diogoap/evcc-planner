@@ -277,9 +277,12 @@ on the price chart, labelled as an estimate.
 Daily advice gives one recommendation for each day with **published prices**
 (today, and tomorrow from about 14:00): **Defer**, **Charge extra**, **Charge
 extra from solar**, or nothing. Later days only show what EVCC's estimated
-prices expect ("Looks cheaper", "Looks dearer", "Similar"): the day's
-estimated average against today's whole-day average, by 8%. Their signals feed
-the indication below. Estimates come from EVCC's planner forecast (such as
+prices expect ("Looks cheaper", "Looks dearer", "Similar"): the day's lowest
+estimate against the lowest price of the last day published in full
+(tomorrow once published, else today), by 8%, lowest with lowest as the
+week shows them. Example: Saturday's lowest is €0.39; Sunday's lowest
+estimate of €0.41 is similar, Wednesday's €0.33 cheaper, whatever their
+averages. Their signals feed the indication below. Estimates come from EVCC's planner forecast (such as
 EPEX Predictor), checked against the published prices, and are never treated
 as published.
 
@@ -326,12 +329,11 @@ flowchart TD
   €0.01). Blocks at or below **€0** count for every step: −€0.20 is cheaper
   than −€0.10.
 - **Indication of cheaper days ahead**, from the days after the reference that
-  have at least an hour at home: a day signals cheaper prices with an
-  estimated average at least 8% below the advised day's whole-day average
-  (for today, from the price history once EVCC no longer lists the hours gone
-  by; else the hours left), or with wind (KNMI Bft 5) or sun (60% of possible
-  sunshine, or 5% of SoC from EVCC's forecast) unless its estimate is 8%
-  dearer. **High:** a cheaper estimate together with wind or sun. **Medium:**
+  have at least an hour at home: a day signals cheaper prices with a lowest
+  estimate at least 8% below the reference (the next chance to charge,
+  lowest with lowest), or with wind (KNMI Bft 5) or sun (60% of possible
+  sunshine, or 5% of SoC from EVCC's forecast) unless its lowest estimate is
+  8% dearer. **High:** a cheaper estimate together with wind or sun. **Medium:**
   one of them. **Little:** none, or no data.
 - **Steps** (Settings → Advice), per indication; each can be switched off.
   Defaults:

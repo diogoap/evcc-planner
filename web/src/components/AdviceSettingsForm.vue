@@ -34,7 +34,7 @@ const levels: {
     key: 'extraMedium',
     name: 'medium',
     label: 'Medium',
-    hint: 'The outlook expects a cheaper day, or wind or sun ahead.',
+    hint: 'EVCC’s estimates expect a cheaper day, or wind or sun ahead.',
   },
   { key: 'extraHigh', name: 'high', label: 'High', hint: 'A cheaper day ahead, with wind or sun as well.' },
 ]
