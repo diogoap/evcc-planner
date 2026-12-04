@@ -752,7 +752,7 @@ export interface TemplateView extends Template {
   occurrences: Occurrence[]
 }
 
-/** Settings → Advice → AI mode: when the AI plan runs, the model, and the prompt. */
+/** Settings → Charging → AI mode: when the AI plan runs, the model, and the prompt. */
 export interface AISettings {
   maxRunsPerDay: number
   onPrices: boolean

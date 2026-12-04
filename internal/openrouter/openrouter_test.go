@@ -15,7 +15,7 @@ import (
 func request() Request {
 	return Request{
 		Model: "test/model", System: "Answer in JSON.", User: "Plan the week.", SchemaName: "plan",
-		Schema: map[string]any{"type": "object"}, MaxTokens: 8000, Where: "Settings → Advice → AI mode",
+		Schema: map[string]any{"type": "object"}, MaxTokens: 8000, Where: "Settings → Charging → AI mode",
 	}
 }
 
@@ -91,7 +91,7 @@ func TestCompleteErrorsHideTheKey(t *testing.T) {
 	}
 	c.APIKey = "routing"
 	if _, _, err := c.Complete(context.Background(), request()); err == nil ||
-		!strings.Contains(err.Error(), "choose another OpenRouter model under Settings → Advice → AI mode") {
+		!strings.Contains(err.Error(), "choose another OpenRouter model under Settings → Charging → AI mode") {
 		t.Errorf("routing error = %v", err)
 	}
 	c.APIKey = "long"

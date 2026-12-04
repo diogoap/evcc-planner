@@ -40,7 +40,7 @@ Demo mode (`make dev`) on Monday 9 November 2026 at 19:00, with sample data.
     <td><img src="docs/screenshots/activity-phone.png" alt="The activity log on a phone"></td>
   </tr>
   <tr>
-    <td colspan="2"><strong>Settings</strong>: home and vehicle, planning, advice and AI mode, places, notifications, car climate, and connections.</td>
+    <td colspan="2"><strong>Settings</strong>: home and vehicle, car climate, charging (trip plans, advice, and AI mode), places, notifications, and connections.</td>
   </tr>
   <tr>
     <td><img src="docs/screenshots/settings-desktop.png" alt="Settings on a desktop: home and vehicle"></td>
@@ -82,7 +82,7 @@ on the planner.
 and when to wait for cheaper prices, from the prices, trips, estimates,
 weather, and the past 30 days. The planner still charges every trip's own
 minimum and checks every answer. The prompt, with placeholders for the data,
-is edited under Settings → Advice → AI mode.
+is edited under Settings → Charging → AI mode.
 
 **V8:** EVCC's estimated prices (its planner forecast, such as EPEX
 Predictor) for the days after the published ones, about a week ahead, in
@@ -250,7 +250,7 @@ forecast for its charging plans, estimates included.
 ### Daily advice: KNMI and AI mode's OpenRouter (optional)
 
 - **AI mode** needs an OpenRouter key: create one at openrouter.ai and set
-  `OPENROUTER_API_KEY`. Its model is set under Settings → Advice → AI mode (default
+  `OPENROUTER_API_KEY`. Its model is set under Settings → Charging → AI mode (default
   `~anthropic/claude-haiku-latest`) and also needs strict structured outputs; a
   run sends the prompt with a week of data (about 3,000 tokens) and gets
   about 1,000 back, at most three times a day by default. Without a key AI
@@ -446,7 +446,7 @@ to `main` deploy automatically, run `make verify` before pushing.
   per vehicle) after you confirm. It never changes limits or repeating plans;
   EVCC's planner charges past the charge limit during planned slots. EVCC can
   only preview a plan while the car is plugged in.
-- **Trip plans** (Settings → Planning) reach EVCC in one of three modes
+- **Trip plans** (Settings → Charging) reach EVCC in one of three modes
   ([AUTOMATION.md](AUTOMATION.md) has every rule):
   - **Automatic** (default): while the car is plugged in, the planner keeps
     EVCC's plan matched to the trips after every EVCC check, trip or setting
@@ -487,7 +487,7 @@ to `main` deploy automatically, run `make verify` before pushing.
   checked against the published prices, always shown as estimates, and never
   used as published prices.
 - **Three layers:** the next departure is always charged; **Charge ahead**
-  (Settings → Planning) adds later trips when charging for them now is
+  (Settings → Charging) adds later trips when charging for them now is
   cheaper; **charge extra**, from daily advice, adds a reserve on top when
   prices are clearly low. EVCC gets the higher target.
 - **One recommendation per day with published prices** (today, and tomorrow
@@ -502,7 +502,7 @@ to `main` deploy automatically, run `make verify` before pushing.
     (from the price history, with a full week); without estimates, that
     history. The more the coming days look cheaper (estimates, wind, sun:
     little, medium, or high indication), the bigger the discount needed and the less it charges;
-    Settings → Advice has the steps per indication (by default for little:
+    Settings → Charging has the steps per indication (by default for little:
     20% cheaper → 50%, 30% → 80%, 50% → 100%). The target is only what those
     cheap blocks can charge, so one cheap hour adds a few percent, not a full
     battery. Blocks at or below €0 always count.
@@ -533,7 +533,7 @@ to `main` deploy automatically, run `make verify` before pushing.
   written before **Confirm**; **Dismiss** changes nothing.
 - At expiry (or **End now**) the previous plan or limit is restored, unless it
   was changed in EVCC in the meantime; then your change is kept.
-- **Automatically create plans from daily advice** (Settings → Advice) is off by
+- **Automatically create plans from daily advice** (Settings → Charging) is off by
   default. It acts once a day on today's advice with enough confidence: an
   extra plan with charge extra's target, ready by the next departure (no
   later than the last published price) and ended then. It keeps trip targets and skips plans you set in EVCC. With

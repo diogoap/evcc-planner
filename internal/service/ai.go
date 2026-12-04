@@ -58,7 +58,7 @@ func (s *Service) AISettings() (model.AISettings, error) {
 	return v, err
 }
 
-// AISettingsView is what Settings → Advice → AI mode edits: the settings with the prompt
+// AISettingsView is what Settings → Charging → AI mode edits: the settings with the prompt
 // and goals in effect, their defaults, the placeholders, and the model in
 // effect.
 type AISettingsView struct {
@@ -301,7 +301,7 @@ func (s *Service) AIStatus() (*AIView, error) {
 	v.InUse = v.Active && cur != nil
 	switch {
 	case !v.Active:
-		v.Status = "Off: choose AI mode under Settings → Planning."
+		v.Status = "Off: choose AI mode under Settings → Charging."
 	case cur != nil:
 		v.Status = "In use: the AI plan from " + dateTimeText(cur.FinishedAt, s.loc()) + "."
 	default:
@@ -578,7 +578,7 @@ func (s *Service) CheckAI(ctx context.Context) error {
 	}
 	if runs >= ai.MaxRunsPerDay || reserved {
 		if trigger == model.AITriggerPlugIn {
-			summary := fmt.Sprintf("AI plan not made on plug-in: %s today already (Settings → Advice → AI mode); the last plan applies", plural(runs, "run"))
+			summary := fmt.Sprintf("AI plan not made on plug-in: %s today already (Settings → Charging → AI mode); the last plan applies", plural(runs, "run"))
 			if reserved {
 				summary = fmt.Sprintf("AI plan not made on plug-in: the last of today's %d runs is kept for tomorrow's prices; the current plan applies", ai.MaxRunsPerDay)
 			}

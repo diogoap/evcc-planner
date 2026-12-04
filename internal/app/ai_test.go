@@ -228,7 +228,7 @@ func TestAIModeRunsAfterNewPricesAndPlugIn(t *testing.T) {
 
 	// Automatic mode never asks the AI.
 	ta.checkAI()
-	if s := ta.aiStatus(); s.Active || s.Latest != nil || s.Status != "Off: choose AI mode under Settings → Planning." {
+	if s := ta.aiStatus(); s.Active || s.Latest != nil || s.Status != "Off: choose AI mode under Settings → Charging." {
 		t.Fatalf("status in automatic mode = %+v", s)
 	}
 
@@ -290,7 +290,7 @@ func TestAIModeRunsAfterNewPricesAndPlugIn(t *testing.T) {
 	plug(false, 38)
 	plug(true, 38)
 	if e := log.one("ai.skip", model.SourceAutomation); e.Summary !=
-		"AI plan not made on plug-in: 3 runs today already (Settings → Advice → AI mode); the last plan applies" {
+		"AI plan not made on plug-in: 3 runs today already (Settings → Charging → AI mode); the last plan applies" {
 		t.Errorf("skip = %+v", e)
 	}
 	ta.json("POST", "/api/ai/run", map[string]any{}, http.StatusOK, &s)

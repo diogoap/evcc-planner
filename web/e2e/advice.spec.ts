@@ -127,7 +127,7 @@ test('review a postponement of cheap-grid charging', async ({ page }) => {
 
 test('charge extra steps per indication, and auto-apply off by default', async ({ page }) => {
   await page.goto('/settings')
-  await page.getByRole('link', { name: 'Advice' }).click()
+  await page.getByRole('link', { name: 'Charging', exact: true }).click()
   // The steps for each indication of cheaper days ahead; high is off.
   await expect(page.getByTestId('extra-little-enabled')).toBeChecked()
   await expect(page.getByTestId('extra-little-0-discount')).toHaveValue('20')
@@ -148,7 +148,7 @@ test('charge extra steps per indication, and auto-apply off by default', async (
   await shot(page, 'settings-advice')
 
   await page.reload()
-  await page.getByRole('link', { name: 'Advice' }).click()
+  await page.getByRole('link', { name: 'Charging', exact: true }).click()
   await expect(page.getByTestId('advice-auto')).toHaveAttribute('aria-checked', 'true')
   await expect(page.getByTestId('extra-high-enabled')).toBeChecked()
   await expect(page.getByTestId('extra-medium-0-target')).toHaveValue('45')
@@ -165,7 +165,7 @@ test('charge extra steps per indication, and auto-apply off by default', async (
 
   // Turning daily advice off hides it.
   await page.goto('/settings')
-  await page.getByRole('link', { name: 'Advice' }).click()
+  await page.getByRole('link', { name: 'Charging', exact: true }).click()
   await page.getByTestId('advice-enabled').click()
   await page.getByRole('button', { name: 'Save advice settings' }).click()
   await expect(page.getByText('Advice settings saved')).toBeVisible()

@@ -31,7 +31,7 @@ const minEstimateHours = 20
 type AdviceView struct {
 	Enabled bool `json:"enabled"`
 	// AutoApply: plans are created from the advice automatically (Settings →
-	// Advice, or Settings → Advice → AI mode in AI mode; never in Manual mode).
+	// Advice, or Settings → Charging → AI mode in AI mode; never in Manual mode).
 	AutoApply   bool               `json:"autoApply"`
 	Days        []DayAdviceView    `json:"days"`
 	Sources     []SourceView       `json:"sources"`

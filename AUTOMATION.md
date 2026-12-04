@@ -44,8 +44,8 @@ it, and the grid fills the gap.
 | Layer | What it charges | Where |
 | --- | --- | --- |
 | 1. **Next departure** | Always its minimum target, by the time it leaves. | The trip plans |
-| 2. **Charge ahead** | Later trips today and tomorrow, when charging for them before the next departure is cheaper. | Settings → Planning |
-| 3. **Charge extra** | A reserve on top, when today's prices are clearly low. | Daily advice, Settings → Advice |
+| 2. **Charge ahead** | Later trips today and tomorrow, when charging for them before the next departure is cheaper. | Settings → Charging |
+| 3. **Charge extra** | A reserve on top, when today's prices are clearly low. | Daily advice, Settings → Charging |
 
 In [AI mode](#ai-mode) an AI model decides layers 2 and 3; layer 1 stays the
 planner's.
@@ -74,7 +74,7 @@ too, where the AI decides both.
 
 ## Trip plan modes
 
-Settings → Planning → **Trip plans**:
+Settings → Charging → **Trip plans**:
 
 | Mode | What the planner does |
 | --- | --- |
@@ -195,7 +195,7 @@ share it:
   over as its own: once the car is plugged in it updates it to the current
   trip target, or removes it when nothing needs it.
 - Sending a trip plan by hand ends an active extra plan, as in V2.
-- Advice auto-apply stays a separate setting (Settings → Advice), off by
+- Advice auto-apply stays a separate setting (Settings → Charging), off by
   default.
 
 ## Charge ahead for later trips
@@ -335,7 +335,7 @@ flowchart TD
   sunshine, or 5% of SoC from EVCC's forecast) unless its lowest estimate is
   8% dearer. **High:** a cheaper estimate together with wind or sun. **Medium:**
   one of them. **Little:** none, or no data.
-- **Steps** (Settings → Advice), per indication; each can be switched off.
+- **Steps** (Settings → Charging), per indication; each can be switched off.
   Defaults:
 
   | Indication | On | Step 1 | Step 2 | Step 3 |
@@ -435,7 +435,7 @@ solar, defer, or nothing), with how much and when.
 flowchart TD
     T1[Tomorrow's prices published,<br/>or no AI plan applies] --> L
     T2[Car plugged in] --> W[Write the next departure's plan now,<br/>from the current AI plan or the rules] --> L
-    T3[Run now on the Overview<br/>or Settings → Advice → AI mode] --> R
+    T3[Run now on the Overview<br/>or Settings → Charging → AI mode] --> R
     L{Runs today below<br/>the limit? Last failure<br/>over an hour ago?} -- no --> S[Keep the current plan]
     L -- yes --> R[Fill the prompt's placeholders<br/>with the planner's data]
     R --> M[Ask the model through OpenRouter:<br/>strict JSON answer]
@@ -465,8 +465,8 @@ flowchart TD
   pauses it as in Automatic; EVCC's limits, mode, and repeating plans are
   never touched.
 - **Acting on the AI's advice:** the AI's daily advice always shows (the
-  automatic rules' part of Settings → Advice doesn't apply in AI mode). With **Automatically create plans
-  from the AI's advice** (Settings → Advice → AI mode) off, it offers **Create extra plan**
+  automatic rules' part of Settings → Charging doesn't apply in AI mode). With **Automatically create plans
+  from the AI's advice** (Settings → Charging → AI mode) off, it offers **Create extra plan**
   and **Review postponement**; on, they are made on today's AI advice at
   its minimum confidence, once until the next AI plan or new prices (see
   [When new prices arrive](#when-new-prices-arrive)) (postponing only with **Also postpone**
@@ -548,7 +548,7 @@ flowchart TD
   hours old, after it was made for an earlier departure (for that target),
   or without an OpenRouter key, the automatic rules apply, and the Overview
   says so.
-- **The prompt** is edited under Settings → Advice → AI mode and is sent as the user
+- **The prompt** is edited under Settings → Charging → AI mode and is sent as the user
   message after a fixed system message that sets the answer's format (a
   strict JSON Schema) and states the checks. Placeholders in double braces
   are filled with the data when it is sent; unknown placeholders can't be
@@ -559,7 +559,7 @@ flowchart TD
 | Placeholder | Holds |
 | --- | --- |
 | `{{now}}` | The date and time (Europe/Amsterdam). |
-| `{{goals}}` | The **Goals** field (Settings → Advice → AI mode). By default the planner's rules with your settings (reserve, charge-ahead cap, EVCC's charge limit as a battery-care preference, the rules' minimum saving), following them when they change; once edited, your text. |
+| `{{goals}}` | The **Goals** field (Settings → Charging → AI mode). By default the planner's rules with your settings (reserve, charge-ahead cap, EVCC's charge limit as a battery-care preference, the rules' minimum saving), following them when they change; once edited, your text. |
 | `{{vehicle}}` | Usable battery, charging power and efficiency, consumption, charging buffer, household use, the charger's least solar surplus, the tax not paid on own solar. |
 | `{{state}}` | The SoC (source and time), plugged in or charging, the car's location, EVCC's mode, plan, and cheap-grid limit, active extra plans and postponements, the next trip and its minimum. |
 | `{{trips}}` | Away periods of the next 7 days as T1, T2, … with their names (the trips' titles, e.g. T1 "BSO pick-up"): when the car leaves, arrives, and is back home; km, kWh, and SoC used; the minimum SoC to leave with. No places or addresses. The AI uses the IDs in its answer and the names in its text. |
@@ -577,7 +577,7 @@ flowchart TD
   events and trips without a route): "[EVCC Planner] 🔌 Extra plan created (🤖 AI mode)".
 - **Activity log:** every run (`ai.run`, with its trigger, model, and tokens;
   failed runs as failures) and a plug-in without a run (`ai.skip`). Each run
-  keeps the prompt as sent and the model's answer (Settings → Advice → AI mode, **What was
+  keeps the prompt as sent and the model's answer (Settings → Charging → AI mode, **What was
   sent and what came back**); runs are deleted with the activity log, keeping
   the last good one.
 - **Model:** any OpenRouter model with strict structured outputs (default
@@ -897,9 +897,9 @@ Settings → Connections.
 
 ## Settings
 
-Settings has Planning, and Advice with two parts: **Automatic rules** (the
-rules' advice, for Manual, On plug-in, and Automatic) and **AI mode**. The
-saved mode's part opens first. The trip plan mode
+Settings → **Charging** has the trip plans and, below them, Advice with two
+parts: **Automatic rules** (the rules' advice, for Manual, On plug-in, and
+Automatic) and **AI mode**. The saved mode's part opens first. The trip plan mode
 decides which of their parts apply; the others are shown greyed out with the
 reason, and keep their values for when you switch back.
 
@@ -920,7 +920,7 @@ the advice, the chart's charging estimate, AI mode's data):
 | Household use during the day | 0.4 kW | Subtracted from the solar forecast. |
 | Tax not paid on own solar | €0.11/kWh | A solar kWh counts as the grid price minus this. |
 
-Settings → **Planning**:
+Settings → **Charging**, Trip plans:
 
 | Setting | Default | Notes |
 | --- | --- | --- |
@@ -929,10 +929,10 @@ Settings → **Planning**:
 | Minimum saving | €0.05/kWh | How much cheaper ahead must be to start. |
 | Highest target when charging ahead | 90% | Trip needs alone may go higher. Also limits the AI. |
 
-The Planning tab also shows whether automatic plans are active or paused,
+Trip plans also show whether automatic plans are active or paused,
 with **Resume**, and in AI mode whether an AI plan is in use.
 
-Settings → **Advice → Automatic rules** (greyed out in AI mode):
+Settings → **Charging → Automatic rules** (greyed out in AI mode):
 
 | Setting | Default | Notes |
 | --- | --- | --- |
@@ -942,7 +942,7 @@ Settings → **Advice → Automatic rules** (greyed out in AI mode):
 | Minimum confidence | 3 | 2 also acts against EVCC's estimated prices or a week of price history. |
 | Also postpone | Off | Pauses cheap-grid charging when today's advice is to defer. |
 
-Settings → **Advice → AI mode** (see [AI mode](#ai-mode); greyed out in the other modes,
+Settings → **Charging → AI mode** (see [AI mode](#ai-mode); greyed out in the other modes,
 where **Preview with today's data** still works):
 
 | Setting | Default | Notes |
@@ -957,7 +957,7 @@ where **Preview with today's data** still works):
 | Minimum confidence | 3 | 2 also acts on the AI's medium-confidence advice. |
 | Also postpone | Off | Pauses cheap-grid charging when the AI asks for it (today only). |
 
-The tab also shows the latest run and **Run now**.
+This part also shows the latest run and **Run now**.
 
 Settings → **Notifications**:
 
@@ -1016,7 +1016,7 @@ Settings → **Climate** (any trip plan mode, also Manual):
 | `notification.send` | Automation | "Sent 'Plug in by 10:20' to 1 phone"; a failed send: "Sending 'Plug in by 06:36' failed; trying again at 06:12", then "Sent … on try 3", "… failed 4 times; given up", or "Stopped sending …: no longer needed" |
 | `notification.action` | Notification | "Remind in 30 min pressed: reminder snoozed until 10:20" |
 | `ai.run` | Automation or UI | "AI plan (new prices): target 64% by Tue 07:48; Tue charge extra to 75%" |
-| `ai.skip` | Automation | "AI plan not made on plug-in: 3 runs today already (Settings → Advice → AI mode); the last plan applies", or "… the last of today's 3 runs is kept for tomorrow's prices …" |
+| `ai.skip` | Automation | "AI plan not made on plug-in: 3 runs today already (Settings → Charging → AI mode); the last plan applies", or "… the last of today's 3 runs is kept for tomorrow's prices …" |
 | `adjustment.end` / `adjustment.update` | Automation | New prices: "Extra plan ended: New prices: the advice no longer charges extra. …" / "New prices: raised the extra plan to 80% by Mon 9 Nov, 23:00; …" |
 | `plan.send` (new prices) | Automation | "New prices: raised the chosen plan (44% by 2026-11-10 07:48): sent plan 46% by Tue 10 Nov, 07:48 to EVCC" |
 | `climate.on` | Automation or Notification | "Turned on the car heating for School drop-off: 20 °C, 2 °C outside", "Turned on the car cooling for …"; after the button "… (Cool now): …"; a failure "Car heating for School drop-off failed: …; trying again". Before cooling came: `heating.on`. |

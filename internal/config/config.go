@@ -93,7 +93,7 @@ type RoutesConfig struct {
 }
 
 // OpenRouterConfig is AI mode's model access: the base URL receives the API
-// key, so it stays in config; the model is chosen under Settings → Advice →
+// key, so it stays in config; the model is chosen under Settings → Charging →
 // AI mode.
 type OpenRouterConfig struct {
 	Mode      string `yaml:"mode"`

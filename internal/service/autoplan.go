@@ -455,7 +455,7 @@ func (s *Service) ResumeControl(ctx context.Context) error {
 		return err
 	}
 	if !settings.KeepsPlan() {
-		return invalid("trip plans are not automatic; choose Automatic or AI mode under Settings → Planning")
+		return invalid("trip plans are not automatic; choose Automatic or AI mode under Settings → Charging")
 	}
 	s.autoPlanMu.Lock()
 	ctl, err := s.Store.PlanControl()

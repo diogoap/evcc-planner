@@ -181,7 +181,7 @@ const groups: Group[] = [
         label: 'Timeout',
         kind: 'number',
         unit: 's',
-        hint: "How long to wait for AI mode's model, at least 2 minutes. The model is chosen under Settings → Advice → AI mode.",
+        hint: "How long to wait for AI mode's model, at least 2 minutes. The model is chosen under Settings → Charging → AI mode.",
       },
     ],
   },

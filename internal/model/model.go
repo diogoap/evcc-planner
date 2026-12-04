@@ -472,7 +472,7 @@ type PlanControl struct {
 // Paused reports whether a chosen plan has paused automatic changes.
 func (c PlanControl) Paused() bool { return c.PausedAt != nil }
 
-// AISettings control AI mode (Settings → Advice → AI mode): when the AI plan runs, the
+// AISettings control AI mode (Settings → Charging → AI mode): when the AI plan runs, the
 // model, and the prompt. An empty Model uses DefaultAIModel; an empty Prompt
 // the default prompt.
 type AISettings struct {
@@ -520,7 +520,7 @@ const (
 	AIRunOutputTokens = 4500
 )
 
-// AIModels are the models offered under Settings → Advice → AI mode,
+// AIModels are the models offered under Settings → Charging → AI mode,
 // sorted by name (ignoring the "~"); any other OpenRouter model can be
 // typed in. All support strict structured outputs. OpenRouter's "~…-latest"
 // aliases follow a family's newest model; the others are fixed versions,

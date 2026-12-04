@@ -211,7 +211,7 @@ func (s *Service) Proposal(ctx context.Context, kind, date string) (*ProposalVie
 		p.Notes = append(p.Notes, fmt.Sprintf("The AI's target: %d%% (AI mode); change it if you like.", day.TargetSoC))
 	case day.TargetSoC > 0 && !day.Solar:
 		target = max(p.MinSoC, day.TargetSoC)
-		p.Notes = append(p.Notes, fmt.Sprintf("Charge extra's target: up to %d%% with blocks at least %.0f%% below %s (Settings → Advice); change it if you like.",
+		p.Notes = append(p.Notes, fmt.Sprintf("Charge extra's target: up to %d%% with blocks at least %.0f%% below %s (Settings → Charging); change it if you like.",
 			day.TargetSoC, day.StepDiscountPct, referenceText(day.Reference)))
 	}
 	p.SoC = min(100, target)
@@ -730,7 +730,7 @@ func dateTimeText(t time.Time, loc *time.Location) string {
 }
 
 // autoPolicy is how plans are created from advice automatically: on Settings
-// → Advice in On plug-in and Automatic mode, on Settings → Advice → AI mode in AI mode
+// → Advice in On plug-in and Automatic mode, on Settings → Charging → AI mode in AI mode
 // (only from the AI's own advice), never in Manual mode.
 type autoPolicy struct {
 	on            bool

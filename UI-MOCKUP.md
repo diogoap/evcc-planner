@@ -156,8 +156,8 @@ Materialize the rolling seven-day window and extend it daily. Preserve per-date 
 
 ```text
 Settings
-Home & vehicle | Climate | Planning | Advice | Places | Notifications | Connections
-                                      Advice: Automatic rules | AI mode
+Home & vehicle | Climate | Charging | Places | Notifications | Connections
+Charging: Trip plans, then Advice: Automatic rules | AI mode
 (Parts that don't apply to the trip plan mode are greyed out, with the reason.)
 
 HOME & VEHICLE [V1]
@@ -173,7 +173,7 @@ Solar at home: Household use [0.4] kW · Tax not paid on own solar [0.11] €/kW
 
 ADVICE [V2]
 Daily advice                              [On]
-(The whole tab is greyed out in AI mode, which has its own switch under AI.)
+(Greyed out in AI mode, which has its own switch under AI mode.)
 Charge extra steps
 Act on the advice automatically (greyed out in Manual):
   Automatically create plans from advice  [OFF]   Minimum confidence [3]   Also postpone [ ]

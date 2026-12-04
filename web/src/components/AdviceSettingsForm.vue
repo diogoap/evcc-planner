@@ -85,8 +85,8 @@ async function save() {
         <p class="field-hint m-0 mt-n2">
           One recommendation per day with published prices (charge extra, defer, or nothing); later days show
           what EVCC's estimated prices expect. Charging has three layers: the next departure always, later
-          trips when cheaper (Charge ahead, under Planning), and charge extra on top, set here. EVCC gets the
-          higher target. Advice never changes EVCC by itself.
+          trips when cheaper (Charge ahead, under Trip plans), and charge extra on top, set here. EVCC gets
+          the higher target. Advice never changes EVCC by itself.
         </p>
 
         <fieldset class="stack panel gap-3" data-testid="extra-levels">
@@ -151,7 +151,7 @@ async function save() {
             data-testid="advice-auto-manual"
           >
             Not used in Manual mode: it never changes EVCC by itself, so the advice only recommends. Choose
-            another mode under Planning to act on it automatically.
+            another mode under Trip plans to act on it automatically.
           </p>
           <div class="row">
             <ToggleSwitch
@@ -166,7 +166,7 @@ async function save() {
             advice with enough confidence: an extra plan with charge extra's target (or a trip's, when
             higher), ready by the next trip so EVCC picks the cheapest hours before it, after which the
             previous plan comes back. It skips plans you set in EVCC. The plan for the next trip and charge
-            ahead come from the trip plan mode (Planning), not from here.
+            ahead come from the trip plan mode (Trip plans, above), not from here.
           </p>
           <div class="form-grid">
             <label class="field">

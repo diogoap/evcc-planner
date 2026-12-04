@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { onBeforeRouteLeave, useRoute } from 'vue-router'
 import { api } from '../api/client'
 import type {
@@ -30,56 +30,68 @@ import { controlLabel, keepsPlan } from '../lib/status'
 import { useUnsaved } from '../lib/unsaved'
 import { mutate, notify, refresh, resumeAutomaticPlans, state } from '../store'
 
-type Tab = 'home' | 'planning' | 'advice' | 'places' | 'notifications' | 'climate' | 'connections'
+type Tab = 'home' | 'charging' | 'places' | 'notifications' | 'climate' | 'connections'
 const tabs: [Tab, string][] = [
   ['home', 'Home & vehicle'],
   // The car's climate: heating and cooling before departures, next to
   // the other settings about the car.
   ['climate', 'Climate'],
-  ['planning', 'Planning'],
-  ['advice', 'Advice'],
+  // How plans reach EVCC (the trip plan mode) and the advice that goes
+  // with them: the mode decides which part of the advice applies.
+  ['charging', 'Charging'],
   ['places', 'Places'],
   ['notifications', 'Notifications'],
   ['connections', 'Connections'],
 ]
-// Advice has two parts: the automatic rules' (Manual, On plug-in,
-// Automatic) and AI mode's. The trip plan mode decides which applies; the
-// other is greyed out, and the saved mode's opens first.
+// Advice, under Charging, has two parts: the automatic rules' (Manual, On
+// plug-in, Automatic) and AI mode's. The trip plan mode decides which
+// applies; the other is greyed out, and the saved mode's opens first.
 type AdviceTab = 'rules' | 'ai'
 const adviceTabs: [AdviceTab, string][] = [
   ['rules', 'Automatic rules'],
   ['ai', 'AI mode'],
 ]
 // A link can open a section, e.g. /settings?tab=connections from the
-// Overview's health line.
+// Overview's health line; the former Planning and Advice tabs open Charging.
 const route = useRoute()
-const tab = ref<Tab>(tabs.find(([t]) => t === route.query.tab)?.[0] ?? 'home')
+const queryTab = route.query.tab === 'planning' || route.query.tab === 'advice' ? 'charging' : route.query.tab
+const tab = ref<Tab>(tabs.find(([t]) => t === queryTab)?.[0] ?? 'home')
 const adviceTab = ref<AdviceTab>('rules')
 const settings = ref<Settings | null>(null)
-// Home & vehicle and Planning edit the same settings; the other tabs' forms
-// report their own unsaved changes.
+// Home & vehicle and Charging's trip plans edit the same settings; the other
+// forms (Charging's advice parts too) report their own unsaved changes.
 const unsaved = useUnsaved(settings)
 const childDirty = ref(false)
 const dirty = computed(() => unsaved.dirty.value || childDirty.value)
 const leaveText = 'You have unsaved changes. Leave without saving?'
 
 function go(next: Tab, sub?: AdviceTab) {
-  const nextSub = next === 'advice' ? (sub ?? (savedMode.value === 'ai' ? 'ai' : 'rules')) : adviceTab.value
+  const nextSub = next === 'charging' ? (sub ?? (savedMode.value === 'ai' ? 'ai' : 'rules')) : adviceTab.value
   if (next === tab.value) {
-    // Between Advice's parts: each has its own form.
-    if (next !== 'advice' || nextSub === adviceTab.value) return
+    // Between the advice's parts: each has its own form.
+    if (next !== 'charging' || nextSub === adviceTab.value) return
     if (childDirty.value && !confirm(leaveText)) return
     childDirty.value = false
     adviceTab.value = nextSub
     return
   }
-  const shared = (t: Tab) => t === 'home' || t === 'planning'
+  const shared = (t: Tab) => t === 'home' || t === 'charging'
   const losing = shared(tab.value) && shared(next) ? childDirty.value : dirty.value
   if (losing && !confirm(leaveText)) return
   if (!(shared(tab.value) && shared(next))) unsaved.discard()
   childDirty.value = false
   tab.value = next
   adviceTab.value = nextSub
+}
+
+// Charging's parts are one below the other: show the one asked for.
+function scrollTo(id: string) {
+  nextTick(() => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
+}
+
+function showAdvice(sub: AdviceTab) {
+  go('charging', sub)
+  if (adviceTab.value === sub) scrollTo('advice-title')
 }
 
 onBeforeRouteLeave(() => !dirty.value || confirm(leaveText))
@@ -160,7 +172,7 @@ const modes: { value: TripPlans; label: string; hint: string }[] = [
   {
     value: 'ai',
     label: 'AI mode',
-    hint: 'Like Automatic, but an AI model decides charge ahead, charge extra, charging from solar, and when to wait for cheaper prices, from the prices, EVCC’s estimated prices, trips, weather, and the past 30 days. It runs after new prices and when you plug in (Settings → Advice → AI mode). Every trip’s own minimum is still charged by itself, also when you plug in, and the automatic rules apply until the first AI plan.',
+    hint: 'Like Automatic, but an AI model decides charge ahead, charge extra, charging from solar, and when to wait for cheaper prices, from the prices, EVCC’s estimated prices, trips, weather, and the past 30 days. It runs after new prices and when you plug in (Settings → Charging → AI mode). Every trip’s own minimum is still charged by itself, also when you plug in, and the automatic rules apply until the first AI plan.',
   },
   {
     value: 'automatic',
@@ -228,10 +240,12 @@ const aheadNote = computed(() => {
   return ''
 })
 const savedMode = computed(() => state.plan?.settings.tripPlans)
-// Advice opened before the plan loaded (right after a reload): the saved
-// mode's part once it is known.
+// The advice shows the saved mode's part: once the plan has loaded (Charging
+// opened right after a reload), and after a new mode is saved above it,
+// unless that part has unsaved changes.
 watch(savedMode, (m, old) => {
-  if (!old && m && tab.value === 'advice' && !childDirty.value) adviceTab.value = m === 'ai' ? 'ai' : 'rules'
+  if (m && m !== old && tab.value === 'charging' && !childDirty.value)
+    adviceTab.value = m === 'ai' ? 'ai' : 'rules'
 })
 
 const control = computed(() =>
@@ -413,7 +427,7 @@ async function applyDemo() {
     </nav>
     <ErrorBanner v-if="error && !settings" :message="error" @retry="load" />
     <div v-else-if="error" class="banner tone-bad" role="alert">{{ error }}</div>
-    <PageSkeleton v-if="!settings && !error && (tab === 'home' || tab === 'planning')" kind="form" />
+    <PageSkeleton v-if="!settings && !error && (tab === 'home' || tab === 'charging')" kind="form" />
 
     <section v-if="tab === 'home' && settings" class="card">
       <div class="card-title">Home &amp; vehicle</div>
@@ -488,7 +502,7 @@ async function applyDemo() {
       </form>
     </section>
 
-    <section v-if="tab === 'planning' && settings" class="card" aria-labelledby="planning-title">
+    <section v-if="tab === 'charging' && settings" class="card" aria-labelledby="planning-title">
       <div id="planning-title" class="card-title">Trip plans</div>
       <form class="stack gap-3" @submit.prevent="saveSettings">
         <fieldset class="stack fieldset-plain gap-3">
@@ -526,7 +540,7 @@ async function applyDemo() {
           </button>
           <div v-if="state.plan.ai" class="mt-1" data-testid="planning-ai">
             {{ state.plan.ai.inUse ? 'AI plan in use.' : state.plan.ai.note }}
-            <a href="#" @click.prevent="go('advice', 'ai')">AI settings and the latest run</a>
+            <a href="#" @click.prevent="showAdvice('ai')">AI settings and the latest run</a>
           </div>
         </div>
         <fieldset
@@ -547,8 +561,8 @@ async function applyDemo() {
               <strong>Charge ahead for later trips</strong>
               <div id="hint-ahead" class="field-hint">
                 Within the published prices, adds later trips to the target when charging for them before the
-                next departure is cheaper than at home just before them. Charge extra (under Advice) comes on
-                top; EVCC gets the higher target.
+                next departure is cheaper than at home just before them. Charge extra (under Advice, below)
+                comes on top; EVCC gets the higher target.
               </div>
             </div>
           </div>
@@ -620,7 +634,8 @@ async function applyDemo() {
       </form>
     </section>
 
-    <div v-if="tab === 'advice'" class="stack">
+    <div v-if="tab === 'charging'" class="stack mt-5">
+      <h2 id="advice-title" class="card-title m-0">Advice</h2>
       <nav class="tabs m-0" aria-label="Advice sections" data-testid="advice-tabs">
         <a
           v-for="[t, name] in adviceTabs"
@@ -629,7 +644,7 @@ async function applyDemo() {
           :class="{ 'router-link-exact-active': adviceTab === t }"
           :aria-current="adviceTab === t ? 'page' : undefined"
           :data-testid="`advice-tab-${t}`"
-          @click.prevent="go('advice', t)"
+          @click.prevent="go('charging', t)"
           >{{ name }}</a
         >
       </nav>
@@ -637,8 +652,8 @@ async function applyDemo() {
       <template v-else>
         <p v-if="savedMode !== 'ai'" class="banner tone-info m-0" role="status" data-testid="ai-off">
           AI mode is off, so these settings don't apply. Choose AI mode under
-          <a href="#" @click.prevent="go('planning')">Planning</a> to use them. You can still preview the
-          prompt.
+          <a href="#" @click.prevent="scrollTo('planning-title')">Trip plans</a> above to use them. You can
+          still preview the prompt.
         </p>
         <AIRunCard ref="aiRun" :active="savedMode === 'ai'" />
         <AISettingsForm

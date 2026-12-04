@@ -74,14 +74,13 @@ const screens: Screen[] = [
   },
   { name: 'recurring', open: (page) => page.goto('/recurring') },
   { name: 'settings-home', open: settingsTab('Home & vehicle') },
-  { name: 'settings-planning', open: settingsTab('Planning') },
+  { name: 'settings-charging', open: settingsTab('Charging') },
   { name: 'settings-places', open: settingsTab('Places') },
-  { name: 'settings-advice', open: settingsTab('Advice') },
   // Greyed out: AI mode is off in the demo.
   {
     name: 'settings-ai-off',
     open: async (page) => {
-      await settingsTab('Advice')(page)
+      await settingsTab('Charging')(page)
       await page.getByTestId('advice-tab-ai').click()
     },
   },
@@ -90,7 +89,7 @@ const screens: Screen[] = [
     name: 'settings-ai',
     open: async (page) => {
       await aiMode(page)
-      await settingsTab('Advice')(page)
+      await settingsTab('Charging')(page)
       await expect(page.getByTestId('ai-summary')).toBeVisible()
     },
   },

@@ -498,9 +498,9 @@ test('automatic plans follow the car and pause for a chosen plan', async ({ page
   await expect(page.getByTestId('trip-plans')).toHaveText('Automatic')
   await expect(page.getByTestId('evcc-plan')).toContainText('42% by Tue 10 Nov, 07:48')
 
-  // The mode lives in Settings → Planning.
+  // The mode lives in Settings → Charging.
   await page.goto('/settings')
-  await page.getByRole('link', { name: 'Planning' }).click()
+  await page.getByRole('link', { name: 'Charging', exact: true }).click()
   await expect(page.getByTestId('trip-plans-automatic')).toBeChecked()
   await expect(page.getByTestId('planning-status')).toContainText('Target 42% by Tue 10 Nov, 07:48.')
   await shot(page, 'settings-planning')

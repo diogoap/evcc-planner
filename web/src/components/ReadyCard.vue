@@ -338,7 +338,7 @@ const anyShown = computed(() => shown(props.plan.control.paused || aiWarning.val
       <template v-if="plan.ai">
         <dt v-show="shown(aiWarning)">AI plan</dt>
         <!-- The target's reason is in Trip plans' details and each day's under its
-             advice; the week's summary is under Settings → Advice → AI mode. -->
+             advice; the week's summary is under Settings → Charging → AI mode. -->
         <dd v-show="shown(aiWarning)" data-testid="ai-plan">
           <!-- Why no AI plan applies: a warning, so it stays in view. -->
           <span v-if="plan.ai.note && !plan.ai.inUse" class="block text-warn" data-testid="ai-plan-note">{{

@@ -8,9 +8,9 @@ test.beforeEach(async ({ request }) => {
   expect(res.status()).toBe(204)
 })
 
-// Advice → AI mode.
+// Charging → AI mode.
 async function openAI(page: Page) {
-  await openSettings(page, 'Advice')
+  await openSettings(page, 'Charging')
   await page.getByTestId('advice-tab-ai').click()
 }
 
@@ -20,20 +20,19 @@ async function openSettings(page: Page, tab: string) {
 }
 
 test('choose AI mode, make an AI plan, and see it on the Overview', async ({ page, isMobile }) => {
-  await openSettings(page, 'Planning')
+  await openSettings(page, 'Charging')
   await page.getByTestId('trip-plans-ai').check()
   await page.getByRole('button', { name: 'Save settings' }).click()
   await expect(page.getByText('Settings saved')).toBeVisible()
   await expect(page.getByTestId('planning-status')).toContainText('AI mode')
   await expect(page.getByTestId('planning-ai')).toContainText('No AI plan yet')
-  // The automatic rules' advice doesn't apply in AI mode; AI mode has its own switch.
-  await page.getByRole('link', { name: 'Advice', exact: true }).click()
+  // The advice below shows AI mode's part now; the automatic rules don't
+  // apply in AI mode, which has its own switch.
   await expect(page.getByTestId('advice-tab-ai')).toHaveAttribute('aria-current', 'page')
   await page.getByTestId('advice-tab-rules').click()
   await expect(page.getByTestId('advice-ai-off')).toContainText('AI mode is on')
   await expect(page.getByTestId('advice-enabled')).toBeDisabled()
   await expect(page.getByTestId('advice-auto')).toBeDisabled()
-  await page.getByRole('link', { name: 'Planning', exact: true }).click()
 
   await page.getByTestId('planning-ai').getByRole('link', { name: 'AI settings and the latest run' }).click()
   await expect(page.getByTestId('ai-decider')).toHaveText(
@@ -79,12 +78,11 @@ test('outside AI mode the AI tab is greyed out, but the prompt can be previewed'
     'T1 "School drop-off + Office visit": leaves 2026-11-10 07:48',
   )
   // Manual mode never acts on the advice by itself.
-  await page.getByTestId('ai-off').getByRole('link', { name: 'Planning' }).click()
+  await page.getByTestId('ai-off').getByRole('link', { name: 'Trip plans' }).click()
   await page.getByTestId('trip-plans-manual').check()
   await expect(page.getByTestId('setting-chargeAhead')).toBeDisabled()
   await page.getByRole('button', { name: 'Save settings' }).click()
   await expect(page.getByText('Settings saved')).toBeVisible()
-  await page.getByRole('link', { name: 'Advice', exact: true }).click()
   await expect(page.getByTestId('advice-auto-manual')).toBeVisible()
   await expect(page.getByTestId('advice-auto')).toBeDisabled()
 })
@@ -111,7 +109,7 @@ test('edit the prompt with placeholders, preview it, and go back to the default'
   await expect(page.getByText('AI settings saved')).toBeVisible()
 
   await page.reload()
-  await page.getByRole('link', { name: 'Advice', exact: true }).click()
+  await page.getByRole('link', { name: 'Charging', exact: true }).click()
   await expect(prompt).toHaveValue('Plan the week.\n{{trips}}')
   page.once('dialog', (d) => d.accept())
   await page.getByTestId('ai-reset').click()
@@ -142,15 +140,15 @@ test('choose the AI model from the list, or type another', async ({ page }) => {
   // The first save's message may still show.
   await expect(page.getByText('AI settings saved').last()).toBeVisible()
   await page.reload()
-  await page.getByRole('link', { name: 'Advice', exact: true }).click()
+  await page.getByRole('link', { name: 'Charging', exact: true }).click()
   await expect(choice).toHaveValue('other')
   await expect(other).toHaveValue('~mistral/devstral-latest')
 })
 
-test('in AI mode, Advice opens on AI mode also before the plan has loaded', async ({ page }) => {
+test('in AI mode, Charging opens the advice on AI mode also before the plan has loaded', async ({ page }) => {
   const settings = await (await page.request.get('/api/settings')).json()
   await page.request.put('/api/settings', { data: { ...settings, tripPlans: 'ai' } })
-  // Hold the plan back until Advice is open.
+  // Hold the plan back until Charging is open.
   let release = () => {}
   const held = new Promise<void>((r) => (release = r))
   await page.route('**/api/plan', async (route) => {
@@ -158,7 +156,7 @@ test('in AI mode, Advice opens on AI mode also before the plan has loaded', asyn
     await route.continue()
   })
   await page.goto('/settings')
-  await page.getByRole('link', { name: 'Advice', exact: true }).click()
+  await page.getByRole('link', { name: 'Charging', exact: true }).click()
   await expect(page.getByTestId('advice-tab-rules')).toHaveAttribute('aria-current', 'page')
   release()
   await expect(page.getByTestId('advice-tab-ai')).toHaveAttribute('aria-current', 'page')

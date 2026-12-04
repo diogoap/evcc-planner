@@ -137,11 +137,11 @@ async function save() {
     <div v-if="error" class="banner tone-bad" role="alert">{{ error }}</div>
     <form v-if="settings && info" class="stack gap-4" @submit.prevent="save">
       <p class="field-hint m-0">
-        Choose AI mode under Planning. An AI model then decides charge ahead, charge extra, charging from
-        solar, and when to wait for cheaper prices, from the data in the prompt below. The planner still
+        Choose AI mode under Trip plans, above. An AI model then decides charge ahead, charge extra, charging
+        from solar, and when to wait for cheaper prices, from the data in the prompt below. The planner still
         charges every trip's own minimum by itself, keeps charge ahead at or below its cap, and checks every
         answer. Its daily advice always shows; extra plans and postponements are created automatically only
-        with the switch below (Settings → Advice doesn't apply in AI mode).
+        with the switch below (the automatic rules don't apply in AI mode).
       </p>
 
       <fieldset class="stack panel gap-3" :disabled="!props.active" data-testid="ai-runs">
