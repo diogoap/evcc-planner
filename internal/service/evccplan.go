@@ -21,25 +21,28 @@ import (
 
 // StatusView is the EVCC status card.
 type StatusView struct {
-	Mode         string        `json:"mode"`
-	Reachable    bool          `json:"reachable"`
-	Error        string        `json:"error,omitempty"`
-	UpdatedAt    *time.Time    `json:"updatedAt,omitempty"`
-	Version      string        `json:"version,omitempty"`
-	Charger      string        `json:"charger,omitempty"`
-	Vehicle      string        `json:"vehicle,omitempty"`
-	VehicleTitle string        `json:"vehicleTitle,omitempty"`
-	Connected    bool          `json:"connected"`
-	Charging     bool          `json:"charging"`
-	ChargePowerW float64       `json:"chargePowerW"`
-	ChargeMode   string        `json:"chargeMode,omitempty"`
-	LimitSoC     int           `json:"limitSoc,omitempty"`
-	GridPrice    *float64      `json:"gridPrice"`
-	PVPowerW     float64       `json:"pvPowerW"`
-	Currency     string        `json:"currency,omitempty"`
-	PriceSlots   []evcc.Rate   `json:"priceSlots"`
-	Solar        []SolarView   `json:"solar"`
-	Plan         *EVCCPlanView `json:"plan"`
+	Mode         string      `json:"mode"`
+	Reachable    bool        `json:"reachable"`
+	Error        string      `json:"error,omitempty"`
+	UpdatedAt    *time.Time  `json:"updatedAt,omitempty"`
+	Version      string      `json:"version,omitempty"`
+	Charger      string      `json:"charger,omitempty"`
+	Vehicle      string      `json:"vehicle,omitempty"`
+	VehicleTitle string      `json:"vehicleTitle,omitempty"`
+	Connected    bool        `json:"connected"`
+	Charging     bool        `json:"charging"`
+	ChargePowerW float64     `json:"chargePowerW"`
+	ChargeMode   string      `json:"chargeMode,omitempty"`
+	LimitSoC     int         `json:"limitSoc,omitempty"`
+	GridPrice    *float64    `json:"gridPrice"`
+	PVPowerW     float64     `json:"pvPowerW"`
+	Currency     string      `json:"currency,omitempty"`
+	PriceSlots   []evcc.Rate `json:"priceSlots"`
+	// EstimateSlots are the usable estimated prices after the published
+	// ones (EVCC's planner forecast); empty when they don't match.
+	EstimateSlots []evcc.Rate   `json:"estimateSlots"`
+	Solar         []SolarView   `json:"solar"`
+	Plan          *EVCCPlanView `json:"plan"`
 	// Location is where Home Assistant's car location sensor puts the car;
 	// nil without a sensor or a known state.
 	Location *LocationView `json:"location"`
@@ -75,7 +78,13 @@ func (s *Service) health() []HealthIssue {
 	if err != nil {
 		return append(out, HealthIssue{Name: "Planner", Detail: err.Error()})
 	}
+	evccDown := false
 	for _, c := range list {
+		evccDown = evccDown || (c.Name == "EVCC" && c.Status == "error")
+		// The price forecast waits for EVCC, whose outage shows once.
+		if c.Name == ConnPriceForecast && evccDown {
+			continue
+		}
 		if c.Status == "error" || c.Status == "rejected" {
 			out = append(out, HealthIssue{Name: c.Name, Detail: c.Detail, Fix: c.Fix, LastSuccessAt: c.LastSuccessAt})
 		}
@@ -108,7 +117,8 @@ type EVCCPlanView struct {
 // Status returns the cached EVCC state for the UI.
 func (s *Service) Status() StatusView {
 	snap := s.snapshot()
-	v := StatusView{Mode: s.Cfg.EVCC.Mode, PriceSlots: []evcc.Rate{}, Solar: []SolarView{}, Health: s.health(),
+	v := StatusView{Mode: s.Cfg.EVCC.Mode, PriceSlots: []evcc.Rate{}, EstimateSlots: []evcc.Rate{}, Solar: []SolarView{},
+		Health:         s.health(),
 		ClimateSummary: s.climateSummary()}
 	s.mu.RLock()
 	v.Location, v.Climate = s.carLoc, s.carClimate
@@ -141,6 +151,7 @@ func (s *Service) Status() StatusView {
 			v.PriceSlots = append(v.PriceSlots, r)
 		}
 	}
+	v.EstimateSlots = append(v.EstimateSlots, s.estimates()...)
 	v.Solar = solarView(st.Solar, cutoff)
 	return v
 }
@@ -422,7 +433,7 @@ func (s *Service) Connections() ([]ConnectionView, error) {
 		ev.Fix = "Send the plan again; the planner also tries at its next check."
 		ev.Actions = append(ev.Actions, ActionSend)
 	}
-	out = append(out, ev)
+	out = append(out, ev, s.estimateConnection())
 
 	cal := ConnectionView{Name: "Google Calendar", Mode: s.Cfg.Calendar.Mode}
 	statuses, err := s.Store.SyncStatuses()

@@ -29,17 +29,21 @@ type Client interface {
 
 // State is the subset of /api/state the planner uses.
 type State struct {
-	Version     string
-	SiteTitle   string
-	Currency    string
-	GridPrice   *float64 // current price incl. VAT, per kWh
-	PVPowerW    float64
-	HomePowerW  float64
-	Loadpoints  []Loadpoint
-	Vehicles    map[string]Vehicle
-	PriceSlots  []Rate // published grid prices incl. VAT
-	Solar       *SolarForecast
-	RetrievedAt time.Time
+	Version    string
+	SiteTitle  string
+	Currency   string
+	GridPrice  *float64 // current price incl. VAT, per kWh
+	PVPowerW   float64
+	HomePowerW float64
+	Loadpoints []Loadpoint
+	Vehicles   map[string]Vehicle
+	PriceSlots []Rate // published grid prices incl. VAT
+	// EstimateSlots are estimated prices after the published ones, from
+	// EVCC's planner forecast; never published, so kept apart.
+	EstimateSlots []Rate
+	EstimateCheck PriceCheck
+	Solar         *SolarForecast
+	RetrievedAt   time.Time
 }
 
 // SolarForecast is EVCC's PV forecast for this site: power at instants,
@@ -189,11 +193,14 @@ type Rate struct {
 	Start time.Time `json:"start"`
 	End   time.Time `json:"end"`
 	Value float64   `json:"value"`
+	// Estimate marks a predicted price, not a published one.
+	Estimate bool `json:"estimate,omitempty"`
 }
 
 // UnmarshalJSON accepts both the documented object form
-// {"start","end","value"} and the compact [startUnix, endUnix, value] array
-// returned by recent EVCC versions.
+// {"start","end","value","estimate"} and the compact [startUnix, endUnix,
+// value] array returned by recent EVCC versions, which appends a 1 to
+// estimates.
 func (r *Rate) UnmarshalJSON(b []byte) error {
 	b = bytes.TrimSpace(b)
 	if len(b) > 0 && b[0] == '[' {
@@ -207,12 +214,14 @@ func (r *Rate) UnmarshalJSON(b []byte) error {
 		r.Start = time.Unix(int64(arr[0]), 0)
 		r.End = time.Unix(int64(arr[1]), 0)
 		r.Value = arr[2]
+		r.Estimate = len(arr) > 3 && arr[3] == 1
 		return nil
 	}
 	var obj struct {
-		Start time.Time `json:"start"`
-		End   time.Time `json:"end"`
-		Value float64   `json:"value"`
+		Start    time.Time `json:"start"`
+		End      time.Time `json:"end"`
+		Value    float64   `json:"value"`
+		Estimate bool      `json:"estimate"`
 	}
 	if err := json.Unmarshal(b, &obj); err != nil {
 		return err
@@ -281,8 +290,11 @@ type rawState struct {
 	Loadpoints    []rawLoadpoint    `json:"loadpoints"`
 	Vehicles      map[string]rawVeh `json:"vehicles"`
 	Forecast      *struct {
-		Grid  []Rate `json:"grid"`
-		Solar *struct {
+		Grid []Rate `json:"grid"`
+		// Planner is EVCC's planner forecast: published prices, then
+		// estimates for the coming days.
+		Planner []Rate `json:"planner"`
+		Solar   *struct {
 			Scale      float64      `json:"scale"`
 			Timeseries []SolarPoint `json:"timeseries"`
 		} `json:"solar"`
@@ -356,8 +368,8 @@ func ParseState(body []byte) (*State, error) {
 		}
 	}
 	if raw.Forecast != nil {
-		st.PriceSlots = raw.Forecast.Grid
-		sort.Slice(st.PriceSlots, func(i, j int) bool { return st.PriceSlots[i].Start.Before(st.PriceSlots[j].Start) })
+		p := SplitPrices(raw.Forecast.Grid, raw.Forecast.Planner)
+		st.PriceSlots, st.EstimateSlots, st.EstimateCheck = p.Published, p.Estimates, p.Check
 		if sol := raw.Forecast.Solar; sol != nil && len(sol.Timeseries) > 1 {
 			pts := sol.Timeseries
 			sort.Slice(pts, func(i, j int) bool { return pts[i].Time.Before(pts[j].Time) })

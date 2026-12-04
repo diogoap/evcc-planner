@@ -86,6 +86,7 @@ func (s *Stub) State(ctx context.Context) (*State, error) {
 	defer s.mu.Unlock()
 	now := s.clock.Now()
 	slots := s.priceSlots(now)
+	prices := SplitPrices(slots, append(append([]Rate(nil), slots...), s.estimateSlots(now, slots)...))
 	var price *float64
 	for _, r := range slots {
 		if !now.Before(r.Start) && now.Before(r.End) {
@@ -118,9 +119,11 @@ func (s *Stub) State(ctx context.Context) (*State, error) {
 		Vehicles: map[string]Vehicle{StubVehicle: {
 			Name: StubVehicle, Title: "Demo car", CapacityKWh: s.capacity, MinSoc: 10, LimitSoc: 80, Plan: s.plan,
 		}},
-		PriceSlots:  slots,
-		Solar:       s.solarForecast(now),
-		RetrievedAt: now,
+		PriceSlots:    prices.Published,
+		EstimateSlots: prices.Estimates,
+		EstimateCheck: prices.Check,
+		Solar:         s.solarForecast(now),
+		RetrievedAt:   now,
 	}, nil
 }
 
@@ -227,6 +230,38 @@ func (s *Stub) priceSlots(now time.Time) []Rate {
 	return slots
 }
 
+// stubEstimateDays is how far the demo planner forecast reaches: to the end
+// of the week the planner shows (today and six more days).
+const stubEstimateDays = 7
+
+// estimateSlots is the demo planner forecast after the published prices:
+// quarter-hours to the end of the week, smoother than real prices and a little
+// off, as a forecast is.
+func (s *Stub) estimateSlots(now time.Time, published []Rate) []Rate {
+	if len(published) == 0 {
+		return nil
+	}
+	local := now.In(s.loc)
+	end := time.Date(local.Year(), local.Month(), local.Day()+stubEstimateDays, 0, 0, 0, 0, s.loc)
+	var out []Rate
+	for t := published[len(published)-1].End; t.Before(end); t = t.Add(15 * time.Minute) {
+		v := stubEstimate(t.In(s.loc))
+		if s.adjust != nil {
+			v = math.Round((v+s.adjust(t))*10000) / 10000
+		}
+		out = append(out, Rate{Start: t, End: t.Add(15 * time.Minute), Value: v, Estimate: true})
+	}
+	return out
+}
+
+// stubEstimate is the demo's estimated price: the daily curve shifted per
+// weekday, without the quarter-hour jitter, and off by a slow error.
+func stubEstimate(t time.Time) float64 {
+	h := float64(t.Hour()) + float64(t.Minute())/60 + 7.5/60
+	err := 0.006 * math.Sin(float64(t.YearDay())*1.7+h/6)
+	return math.Round((stubCurve(h)+stubDayLevel[t.Weekday()]+err)*10000) / 10000
+}
+
 // stubDayLevel shifts each weekday's prices, so the demo week has cheaper and
 // dearer days (windy Tuesday, calm Thursday) that match the demo outlook.
 var stubDayLevel = map[time.Weekday]float64{
@@ -247,13 +282,7 @@ var stubHourly = [24]float64{
 // quarter-hour prices. The same time always gives the same price.
 func stubPrice(t time.Time) float64 {
 	h := float64(t.Hour()) + float64(t.Minute())/60 + 7.5/60 // the quarter's middle
-	curve := func(h float64) float64 {
-		// Cosine interpolation between the hourly values, wrapping at midnight.
-		x := math.Mod(h-0.5+24, 24)
-		i := int(x)
-		f := (1 - math.Cos((x-float64(i))*math.Pi)) / 2
-		return stubHourly[i]*(1-f) + stubHourly[(i+1)%24]*f
-	}
+	curve := stubCurve
 	base := curve(h)
 	// Quarter-hours run against the hour's trend (first quarter high in a
 	// falling hour, low in a rising one), as on the intraday market.
@@ -265,6 +294,15 @@ func stubPrice(t time.Time) float64 {
 	jitter := (n - math.Floor(n) - 0.5) * 0.02
 	drift := 0.008 * math.Sin(float64(t.YearDay())+h/4)
 	return math.Round((base+stubDayLevel[t.Weekday()]+saw+jitter+drift)*10000) / 10000
+}
+
+// stubCurve interpolates the hourly values (cosine, wrapping at midnight) at
+// hour h of the day.
+func stubCurve(h float64) float64 {
+	x := math.Mod(h-0.5+24, 24)
+	i := int(x)
+	f := (1 - math.Cos((x-float64(i))*math.Pi)) / 2
+	return stubHourly[i]*(1-f) + stubHourly[(i+1)%24]*f
 }
 
 // stubSolarPeakW varies the demo PV peak by weekday (a cloudy Monday, a
