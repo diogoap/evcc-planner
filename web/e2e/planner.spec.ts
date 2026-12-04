@@ -98,7 +98,9 @@ test('the week and the chart show fewer days on request; the advice still covers
   await expect(page.getByTestId('days-shown')).toHaveValue('4')
   const summary = page.getByTestId('chart-summary')
   await expect(summary).toHaveAttribute('aria-label', /on Thu 12/)
-  await expect(summary).not.toHaveAttribute('aria-label', /Fri 13/)
+  // Prices end at Thursday's midnight; no figures for Friday itself.
+  await expect(summary).toHaveAttribute('aria-label', /Estimated prices .* until Fri 13 00:00/)
+  await expect(summary).not.toHaveAttribute('aria-label', /(on|for) Fri 13/)
 })
 
 test('the week shows as columns or as a list, remembered on this device', async ({

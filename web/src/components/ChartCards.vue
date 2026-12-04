@@ -52,6 +52,7 @@ const adviceDays = computed(() => (props.plan.advice.enabled ? props.plan.advice
         :timeline="plan.timeline"
         :blocks="plan.blocks"
         :slots="status?.priceSlots ?? []"
+        :estimates="status?.estimateSlots ?? []"
         :solar="status?.solar ?? []"
         :charging="expected"
         :advice="adviceDays"

@@ -104,14 +104,21 @@ export interface PriceAt {
 
 /**
  * The price at t: the published slot, else (after the last published slot)
- * the day's estimate or weekly average from the advice. Gaps between
- * published slots stay unknown.
+ * EVCC's estimated slot, else the day's estimate or weekly average from the
+ * advice. Gaps between published slots stay unknown.
  */
-export function priceAt(slots: Rate[], advice: DayAdvice[], t: number): PriceAt | null {
+export function priceAt(
+  slots: Rate[],
+  advice: DayAdvice[],
+  t: number,
+  estimates: Rate[] = [],
+): PriceAt | null {
   const slot = slots.find((r) => ms(r.start) <= t && t < ms(r.end))
   if (slot) return { value: slot.value, basis: 'published' }
   const last = slots[slots.length - 1]
   if (last && t < ms(last.end)) return null
+  const est = estimates.find((r) => ms(r.start) <= t && t < ms(r.end))
+  if (est) return { value: est.value, basis: 'estimate' }
   const p = advice.find((a) => a.date === localDate(t))?.price
   return p && p.basis !== 'published' ? { value: p.value, basis: p.basis } : null
 }
@@ -222,11 +229,18 @@ export interface EstimateSpan extends Span {
 }
 
 /**
- * After the published slots: each day's estimate or weekly average, and the
- * days without any price.
+ * After the published slots and EVCC's estimated slots: each day's estimate
+ * or weekly average from the advice, and the days without any price.
  */
-export function priceSpans(slots: Rate[], dates: string[], advice: DayAdvice[], from: number, to: number) {
-  const last = slots[slots.length - 1]
+export function priceSpans(
+  slots: Rate[],
+  dates: string[],
+  advice: DayAdvice[],
+  from: number,
+  to: number,
+  estimateSlots: Rate[] = [],
+) {
+  const last = estimateSlots[estimateSlots.length - 1] ?? slots[slots.length - 1]
   const after = Math.max(from, last ? ms(last.end) : from)
   const estimates: EstimateSpan[] = []
   const missing: Span[] = []
@@ -239,6 +253,11 @@ export function priceSpans(slots: Rate[], dates: string[], advice: DayAdvice[], 
     else missing.push(span)
   }
   return { estimates, missing }
+}
+
+/** EVCC's estimated slots within [from, to). */
+export function estimatesIn(estimates: Rate[], from: number, to: number) {
+  return estimates.filter((r) => ms(r.end) > from && ms(r.start) < to)
 }
 
 /** The time-weighted average and the lowest and highest published slot. */
@@ -288,6 +307,8 @@ export interface ChartData {
   solar: SolarPoint[]
   /** The planner's estimate of the charging slots. */
   charging: Rate[]
+  /** EVCC's estimated prices after the published ones. */
+  estimates?: Rate[]
   /** Days whose driving distance the SoC chart labels. */
   days?: Day[]
 }
@@ -301,7 +322,7 @@ export function readout(d: ChartData, t: number, isNow = false) {
   if (soc != null) parts.push(`SoC ${pct(soc)}`)
   const away = awayAt(d.blocks, t)
   if (away) parts.push(`away: ${away.titles.join(', ') || away.firstTitle}`)
-  const p = priceAt(d.slots, d.advice, t)
+  const p = priceAt(d.slots, d.advice, t, d.estimates)
   parts.push(p ? `${price(p.value)} ${basisWord(p.basis)}` : 'no price data')
   if (d.charging.some((r) => ms(r.start) <= t && t < ms(r.end))) parts.push('expected charging')
   const sun = solarAt(d.solar, t)
@@ -332,7 +353,15 @@ export function chartSummary(d: ChartData, dates: string[], from: number, to: nu
   }
   const first = d.charging[0]
   if (first) out.push(`Expected charging from ${when(ms(first.start))}.`)
-  const { estimates, missing } = priceSpans(d.slots, dates, d.advice, from, to)
+  const est = estimatesIn(d.estimates ?? [], from, to)
+  const lastEst = est[est.length - 1]
+  if (lastEst) {
+    const values = est.map((r) => r.value)
+    out.push(
+      `Estimated prices from ${price(Math.min(...values))} to ${price(Math.max(...values))} until ${when(ms(lastEst.end))}.`,
+    )
+  }
+  const { estimates, missing } = priceSpans(d.slots, dates, d.advice, from, to, d.estimates)
   if (estimates.length) out.push('Later days show estimated day prices.')
   if (missing.length) {
     const days = [...new Set(missing.map((s) => dayShort(localDate(s.start))))]

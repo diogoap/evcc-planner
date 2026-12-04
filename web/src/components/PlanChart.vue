@@ -9,6 +9,7 @@ import {
   awaySpans,
   chartSummary,
   driveTitles,
+  estimatesIn,
   extendTimeline,
   priceSpans,
   readout,
@@ -31,6 +32,8 @@ const props = defineProps<{
   solar: SolarPoint[]
   /** The planner's estimate of the charging slots. */
   charging: Rate[]
+  /** EVCC's estimated prices after the published ones. */
+  estimates?: Rate[]
   advice: DayAdvice[]
   dates: string[]
   reserve: number
@@ -65,10 +68,14 @@ const data = computed<ChartData>(() => ({
   advice: props.advice,
   solar: props.solar,
   charging: props.charging,
+  estimates: props.estimates ?? [],
   days: props.days,
 }))
 const away = computed(() => awaySpans(props.blocks, from.value, to.value))
-const spans = computed(() => priceSpans(props.slots, props.dates, props.advice, from.value, to.value))
+const spans = computed(() =>
+  priceSpans(props.slots, props.dates, props.advice, from.value, to.value, props.estimates ?? []),
+)
+const estimateSlots = computed(() => estimatesIn(props.estimates ?? [], from.value, to.value))
 // Each day's figures above the charts: driving above SoC, KNMI's sunshine and
 // wind above prices (the day panel shows those beside its chart).
 const titles = computed(() => ({
@@ -104,7 +111,7 @@ const legend = computed(() =>
       ['soc', 'Projected SoC', props.timeline.length > 0],
       ['required', 'Needed at departure', departures.value.length > 0],
       ['prices', 'Published prices', props.slots.length > 0],
-      ['estimates', 'Estimated prices', spans.value.estimates.length > 0],
+      ['estimates', 'Estimated prices', estimateSlots.value.length > 0 || spans.value.estimates.length > 0],
       ['charging', 'Expected charging', props.charging.length > 0],
       ['solar', 'Solar forecast', hasSolar.value],
       ['away', 'Away', away.value.length > 0],
@@ -134,7 +141,7 @@ function pieces(list: { start: number; end: number; value: number }[]) {
   return list.flatMap((s) => [xy(s.start, s.value), xy(s.end, s.value), xy(s.end, null)])
 }
 
-const estimates = (basis: EstimateSpan['basis']) => spans.value.estimates.filter((s) => s.basis === basis)
+const daySpans = (basis: EstimateSpan['basis']) => spans.value.estimates.filter((s) => s.basis === basis)
 
 const font = () => `600 11px ${cssVar('--font')}`
 
@@ -376,8 +383,18 @@ function priceChart(canvas: HTMLCanvasElement) {
       hidden: hidden.prices,
     },
     {
+      label: 'Estimated prices',
+      data: steps(estimateSlots.value),
+      stepped: 'before',
+      borderColor: cssVar('--chart-estimate'),
+      borderDash: [6, 4],
+      borderWidth: 1.5,
+      pointRadius: 0,
+      hidden: hidden.estimates,
+    },
+    {
       label: 'Estimated day price',
-      data: pieces(estimates('estimate')),
+      data: pieces(daySpans('estimate')),
       borderColor: cssVar('--chart-estimate'),
       borderDash: [6, 4],
       borderWidth: 1.5,
@@ -387,7 +404,7 @@ function priceChart(canvas: HTMLCanvasElement) {
     },
     {
       label: 'Weekly average',
-      data: pieces(estimates('weekly')),
+      data: pieces(daySpans('weekly')),
       borderColor: cssVar('--chart-weekly'),
       borderDash: [2, 3],
       borderWidth: 1.5,
@@ -463,7 +480,16 @@ onMounted(() => {
   stopTheme = onThemeChange(render)
 })
 watch(
-  () => [props.timeline, props.blocks, props.slots, props.solar, props.charging, props.advice, props.days],
+  () => [
+    props.timeline,
+    props.blocks,
+    props.slots,
+    props.estimates,
+    props.solar,
+    props.charging,
+    props.advice,
+    props.days,
+  ],
   render,
 )
 // The pointer line moves on both charts.

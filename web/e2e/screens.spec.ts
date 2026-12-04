@@ -134,7 +134,7 @@ const screens: Screen[] = [
     name: 'settings-connections-forecasts',
     open: async (page) => {
       await settingsTab('Connections')(page)
-      for (const id of ['price-outlook', 'weather-outlook'])
+      for (const id of ['price-forecast', 'price-outlook', 'weather-outlook'])
         await page.getByTestId(id).getByText('Details', { exact: true }).click()
       await expect(page.getByTestId('weather-outlook').getByRole('table')).toBeVisible()
     },
@@ -184,7 +184,11 @@ for (const screen of screens) {
         await screen.open(page)
         await page.waitForLoadState('networkidle')
 
-        const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)
+        // The layout viewport's width: on phones innerWidth grows with content
+        // that is too wide, so it would never show.
+        const overflow = await page.evaluate(
+          () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
+        )
         expect.soft(overflow, 'scrolls sideways').toBe(false)
         // An open dialog doesn't scroll sideways either.
         const sideways = await page.evaluate(() =>

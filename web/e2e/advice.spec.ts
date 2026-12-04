@@ -192,6 +192,13 @@ test('connections show the forecast sources and price provenance', async ({ page
   await expect(weather).toContainText('Demo outlook: windy Tuesday')
   await weather.getByText('Details', { exact: true }).click()
   await expect(weather.getByRole('row', { name: /Thu 12/ })).toContainText('70%')
+  // EVCC's estimated prices, checked against the published ones, under their row.
+  const forecast = page.getByTestId('connection-Price forecast')
+  await expect(forecast).toContainText('Estimated prices until Mon 16 Nov, 00:00')
+  const estimates = forecast.getByTestId('price-forecast')
+  await expect(estimates).toContainText('Estimated prices · Wed 11 – Sun 15')
+  await estimates.getByText('Details', { exact: true }).click()
+  await expect(estimates.getByRole('row', { name: /Thu 12/ })).toBeVisible()
   await knmi.getByRole('button', { name: 'Refresh' }).click()
   await expect(page.getByText('Forecasts refreshed')).toBeVisible()
   await shot(page, 'settings-connections')

@@ -506,6 +506,8 @@ export interface Rate {
   start: string
   end: string
   value: number
+  /** A predicted price (EVCC's planner forecast), not a published one. */
+  estimate?: boolean
 }
 
 export interface EVCCPlan {
@@ -532,6 +534,8 @@ export interface Status {
   pvPowerW: number
   currency?: string
   priceSlots: Rate[]
+  /** EVCC's estimated prices after the published ones; empty when unusable. */
+  estimateSlots: Rate[]
   /** EVCC's PV forecast from the current hour (today and tomorrow). */
   solar: SolarPoint[]
   plan: EVCCPlan | null

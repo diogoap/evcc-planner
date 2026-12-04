@@ -21,6 +21,7 @@ import ErrorBanner from '../components/ErrorBanner.vue'
 import ClimateSettingsForm from '../components/ClimateSettingsForm.vue'
 import NotificationSettingsForm from '../components/NotificationSettingsForm.vue'
 import PageSkeleton from '../components/PageSkeleton.vue'
+import PriceForecastSummary from '../components/PriceForecastSummary.vue'
 import PriceOutlookSummary from '../components/PriceOutlookSummary.vue'
 import SaveBar from '../components/SaveBar.vue'
 import ToggleSwitch from '../components/ToggleSwitch.vue'
@@ -685,6 +686,11 @@ async function applyDemo() {
                     {{ actionText[a] }}
                   </button>
                 </div>
+                <PriceForecastSummary
+                  v-if="c.name === 'Price forecast' && state.status?.estimateSlots.length"
+                  class="mt-3"
+                  :slots="state.status.estimateSlots"
+                />
                 <PriceOutlookSummary
                   v-if="c.name === 'Tibber outlook' && forecasts?.outlook"
                   class="mt-3"

@@ -154,6 +154,7 @@ function onTouchEnd(e: TouchEvent) {
           :timeline="plan.timeline"
           :blocks="plan.blocks"
           :slots="status?.priceSlots ?? []"
+          :estimates="status?.estimateSlots ?? []"
           :solar="status?.solar ?? []"
           :charging="charging"
           :advice="plan.advice.enabled ? plan.advice.days : []"

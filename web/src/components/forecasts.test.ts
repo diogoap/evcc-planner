@@ -1,6 +1,7 @@
 import { mount } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
-import type { PriceOutlook, WeatherOutlook } from '../api/types'
+import type { PriceOutlook, Rate, WeatherOutlook } from '../api/types'
+import PriceForecastSummary from './PriceForecastSummary.vue'
 import PriceOutlookSummary from './PriceOutlookSummary.vue'
 import WeatherOutlookSummary from './WeatherOutlookSummary.vue'
 
@@ -119,5 +120,43 @@ describe('WeatherOutlookSummary', () => {
       ['Wed 11', '—', '10%', '— / 8', '—'],
     ])
     expect(details.text()).toContain('Later: Colder after the weekend.')
+  })
+})
+
+describe('PriceForecastSummary', () => {
+  // EVCC's estimates from Tue 10 Nov 23:00 to Thu 12 Nov 01:00 (Amsterdam), hourly.
+  const slots: Rate[] = Array.from({ length: 26 }, (_, i) => {
+    const s = Date.parse('2026-11-10T22:00:00Z') + i * 3_600_000
+    const value = i === 4 ? 0.12 : 0.2 + (i % 5) / 100
+    return {
+      start: new Date(s).toISOString(),
+      end: new Date(s + 3_600_000).toISOString(),
+      value,
+      estimate: true,
+    }
+  })
+
+  it('shows each day’s lowest estimate and folds the rest', () => {
+    const w = mount(PriceForecastSummary, { props: { slots } })
+    expect(w.text()).toContain('Estimated prices · Tue 10 – Thu 12')
+    expect(w.text()).toContain('estimates, not published prices')
+    const days = w
+      .findAll('[aria-label="Lowest estimated price per day"] li')
+      .map((li) => li.text().replace(/\s+/g, ' '))
+    // Tuesday and Thursday are partly covered; Wednesday's lowest is at 03:00.
+    expect(days).toEqual(['Tue 10* ~€0.20 at 23:00', 'Wed 11 ~€0.12 at 03:00', 'Thu 12* ~€0.20 at 00:00'])
+    expect(w.text()).toContain('* Part of the day only.')
+    const details = w.get('[data-testid=price-forecast-details]')
+    expect((details.element as HTMLDetailsElement).open).toBe(false)
+    const wed = details
+      .findAll('tbody tr')[1]!
+      .findAll('td')
+      .map((td) => td.text())
+    expect(wed[0]).toBe('Wed 11')
+    expect(wed[1]).toBe('€0.12 03:00')
+  })
+
+  it('shows nothing without estimates', () => {
+    expect(mount(PriceForecastSummary, { props: { slots: [] } }).html()).not.toContain('price-forecast')
   })
 })

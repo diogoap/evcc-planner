@@ -6,6 +6,7 @@ import {
   chartSummary,
   dayRange,
   driveTitles,
+  estimatesIn,
   extendTimeline,
   priceAt,
   priceSpans,
@@ -57,6 +58,11 @@ const advice = [
   day('2026-11-12', { value: 0.3, basis: 'estimate', detail: 'Tibber outlook', stale: false }),
 ]
 const dates = ['2026-11-09', '2026-11-10', '2026-11-11', '2026-11-12', '2026-11-13']
+// EVCC's estimates through Wednesday (local), after the published prices.
+const estimateSlots: Rate[] = [
+  { start: '2026-11-10T23:00:00Z', end: '2026-11-11T11:00:00Z', value: 0.24, estimate: true },
+  { start: '2026-11-11T11:00:00Z', end: '2026-11-11T23:00:00Z', value: 0.27, estimate: true },
+]
 const days = [
   { date: '2026-11-09', distanceKm: 12, energyKWh: 2.2 },
   { date: '2026-11-10', distanceKm: 100, energyKWh: 18 },
@@ -109,6 +115,26 @@ describe('values at a moment', () => {
     expect(priceAt(slots, advice, t('2026-11-12T10:00:00Z'))).toEqual({ value: 0.3, basis: 'estimate' })
     expect(priceAt(slots, advice, t('2026-11-13T10:00:00Z'))).toBeNull()
   })
+
+  it('prefers EVCC’s estimated slots over a day’s flat price, never over published ones', () => {
+    expect(priceAt(slots, advice, t('2026-11-11T10:00:00Z'), estimateSlots)).toEqual({
+      value: 0.24,
+      basis: 'estimate',
+    })
+    expect(priceAt(slots, advice, t('2026-11-11T12:00:00Z'), estimateSlots)).toEqual({
+      value: 0.27,
+      basis: 'estimate',
+    })
+    expect(priceAt(slots, advice, t('2026-11-09T18:30:00Z'), estimateSlots)).toEqual({
+      value: 0.38,
+      basis: 'published',
+    })
+    // After the estimates, the day's flat price.
+    expect(priceAt(slots, advice, t('2026-11-12T10:00:00Z'), estimateSlots)).toEqual({
+      value: 0.3,
+      basis: 'estimate',
+    })
+  })
 })
 
 describe('spans', () => {
@@ -131,6 +157,21 @@ describe('spans', () => {
       { start: t('2026-11-11T23:00:00Z'), end: t('2026-11-12T23:00:00Z'), value: 0.3, basis: 'estimate' },
     ])
     expect(missing).toEqual([{ start: t('2026-11-12T23:00:00Z'), end: t('2026-11-13T23:00:00Z') }])
+  })
+
+  it('draws flat day prices only after EVCC’s estimates', () => {
+    const { estimates } = priceSpans(
+      slots,
+      dates,
+      advice,
+      t('2026-11-09T18:00:00Z'),
+      t('2026-11-14T23:00:00Z'),
+      estimateSlots,
+    )
+    expect(estimates.map((s) => s.basis)).toEqual(['estimate'])
+    expect(estimatesIn(estimateSlots, t('2026-11-11T12:00:00Z'), t('2026-11-14T23:00:00Z'))).toEqual([
+      estimateSlots[1],
+    ])
   })
 
   it('titles every day by its distance and energy, its day clipped to the chart', () => {
@@ -214,6 +255,9 @@ describe('text', () => {
       'Tue 10, 08:00 · SoC 41% · away: School drop-off · no price data',
     )
     expect(readout(data, t('2026-11-12T10:00:00Z'))).toBe('Thu 12, 11:00 · €0.30/kWh estimate')
+    expect(readout({ ...data, estimates: estimateSlots }, t('2026-11-11T12:00:00Z'))).toBe(
+      'Wed 11, 13:00 · €0.27/kWh estimate',
+    )
   })
 
   it('summarises the chart for screen readers', () => {
@@ -225,6 +269,13 @@ describe('text', () => {
         'Expected charging from Tue 10 00:00. Later days show estimated day prices. No price data for Fri 13. ' +
         'KNMI outlook: sun 40% and wind 5 Bft on Tue 10, wind 3 Bft on Wed 11.',
     )
+    const withEstimates = chartSummary(
+      { ...data, estimates: estimateSlots },
+      dates,
+      t('2026-11-09T18:00:00Z'),
+      t('2026-11-14T23:00:00Z'),
+    )
+    expect(withEstimates).toContain('Estimated prices from €0.24/kWh to €0.27/kWh until Thu 12 00:00.')
   })
 })
 

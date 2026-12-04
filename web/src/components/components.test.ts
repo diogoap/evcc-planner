@@ -21,6 +21,7 @@ const status: Status = {
   gridPrice: 0.24,
   pvPowerW: 0,
   priceSlots: [],
+  estimateSlots: [],
   solar: [],
   plan: null,
   location: null,
