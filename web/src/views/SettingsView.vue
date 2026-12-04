@@ -22,7 +22,6 @@ import ClimateSettingsForm from '../components/ClimateSettingsForm.vue'
 import NotificationSettingsForm from '../components/NotificationSettingsForm.vue'
 import PageSkeleton from '../components/PageSkeleton.vue'
 import PriceForecastSummary from '../components/PriceForecastSummary.vue'
-import PriceOutlookSummary from '../components/PriceOutlookSummary.vue'
 import SaveBar from '../components/SaveBar.vue'
 import ToggleSwitch from '../components/ToggleSwitch.vue'
 import WeatherOutlookSummary from '../components/WeatherOutlookSummary.vue'
@@ -101,7 +100,7 @@ const error = ref('')
 const demo = reactive({ connected: false, soc: 45 })
 // The connection action running, as "name:action".
 const acting = ref('')
-// The stored forecasts, shown under the Tibber outlook's and KNMI's rows.
+// The stored KNMI forecast, shown under its row.
 const forecasts = ref<Forecasts | null>(null)
 const aiRun = ref<InstanceType<typeof AIRunCard> | null>(null)
 
@@ -161,7 +160,7 @@ const modes: { value: TripPlans; label: string; hint: string }[] = [
   {
     value: 'ai',
     label: 'AI mode',
-    hint: 'Like Automatic, but an AI model decides charge ahead, charge extra, charging from solar, and when to wait for cheaper prices, from the prices, trips, outlook, weather, and the past 30 days. It runs after new prices and when you plug in (Settings → Advice → AI mode). Every trip’s own minimum is still charged by itself, also when you plug in, and the automatic rules apply until the first AI plan.',
+    hint: 'Like Automatic, but an AI model decides charge ahead, charge extra, charging from solar, and when to wait for cheaper prices, from the prices, EVCC’s estimated prices, trips, weather, and the past 30 days. It runs after new prices and when you plug in (Settings → Advice → AI mode). Every trip’s own minimum is still charged by itself, also when you plug in, and the automatic rules apply until the first AI plan.',
   },
   {
     value: 'automatic',
@@ -690,11 +689,6 @@ async function applyDemo() {
                   v-if="c.name === 'Price forecast' && state.status?.estimateSlots.length"
                   class="mt-3"
                   :slots="state.status.estimateSlots"
-                />
-                <PriceOutlookSummary
-                  v-if="c.name === 'Tibber outlook' && forecasts?.outlook"
-                  class="mt-3"
-                  :outlook="forecasts.outlook"
                 />
                 <WeatherOutlookSummary
                   v-if="c.name === 'KNMI' && forecasts?.weather"

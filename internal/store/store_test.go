@@ -257,31 +257,25 @@ func TestSoCAndPlanWrites(t *testing.T) {
 
 func TestForecastKeepsLastPayloadOnFailure(t *testing.T) {
 	s := open(t)
-	if r, err := s.Forecast("tibber"); err != nil || r != nil {
+	if r, err := s.Forecast("knmi"); err != nil || r != nil {
 		t.Fatalf("unknown source = %+v %v", r, err)
 	}
 	t1 := time.Date(2026, 11, 9, 18, 0, 0, 0, time.UTC)
-	if err := s.SaveForecast("tibber", t1, []byte(`{"v":1}`), "h1", "pattern"); err != nil {
+	if err := s.SaveForecast("knmi", t1, []byte(`{"v":1}`), "file1.xml", "KNMI outlook"); err != nil {
 		t.Fatal(err)
 	}
 	t2 := t1.Add(24 * time.Hour)
-	if err := s.SaveForecastFailure("tibber", t2, "page unreachable"); err != nil {
+	if err := s.SaveForecastFailure("knmi", t2, "KNMI unreachable"); err != nil {
 		t.Fatal(err)
 	}
-	r, _ := s.Forecast("tibber")
-	if string(r.Payload) != `{"v":1}` || r.ContentHash != "h1" || r.LastError != "page unreachable" ||
+	r, _ := s.Forecast("knmi")
+	if string(r.Payload) != `{"v":1}` || r.ContentHash != "file1.xml" || r.LastError != "KNMI unreachable" ||
 		!r.LastSuccessAt.Equal(t1) || !r.LastAttemptAt.Equal(t2) {
 		t.Fatalf("after failure = %+v", r)
 	}
-	t3 := t2.Add(time.Hour)
-	s.TouchForecast("tibber", t3)
-	r, _ = s.Forecast("tibber")
-	if r.LastError != "" || !r.LastSuccessAt.Equal(t3) || string(r.Payload) != `{"v":1}` {
-		t.Fatalf("after unchanged check = %+v", r)
-	}
 	// A first attempt that fails has no payload.
-	s.SaveForecastFailure("knmi", t1, "no key")
-	if r, _ := s.Forecast("knmi"); r.Payload != nil || r.LastSuccessAt != nil {
+	s.SaveForecastFailure("other", t1, "no key")
+	if r, _ := s.Forecast("other"); r.Payload != nil || r.LastSuccessAt != nil {
 		t.Fatalf("failed first attempt = %+v", r)
 	}
 }

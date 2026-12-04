@@ -152,61 +152,16 @@ const groups: Group[] = [
     ],
   },
   {
-    title: 'Tibber outlook',
-    env: [],
-    fields: [
-      {
-        key: 'tibberUrl',
-        label: 'Outlook page',
-        kind: 'text',
-        hint: 'The weekly price outlook article.',
-      },
-      {
-        key: 'forecastVatPct',
-        label: 'VAT',
-        kind: 'number',
-        unit: '%',
-        hint: "Converts the outlook's prices excl. VAT; applies to the next fetch.",
-      },
-    ],
-  },
-  {
-    title: 'OpenRouter',
-    env: ['OPENROUTER_API_KEY'],
-    fields: [
-      {
-        key: 'openRouterModel',
-        label: 'Model',
-        kind: 'text',
-        hint: 'Structures the Tibber outlook; it must support structured outputs (strict JSON Schema).',
-      },
-      {
-        key: 'openRouterTimeoutSec',
-        label: 'Timeout',
-        kind: 'number',
-        unit: 's',
-        hint: 'How long to wait for the model.',
-      },
-    ],
-  },
-  {
     title: 'KNMI',
     env: ['KNMI_API_KEY'],
     fields: [
       { key: 'knmiDataset', label: 'Dataset', kind: 'text', hint: "KNMI's seven-day outlook dataset." },
       { key: 'knmiVersion', label: 'Dataset version', kind: 'text', hint: 'The dataset version.' },
-    ],
-  },
-  {
-    // Shared by the Tibber outlook and KNMI.
-    title: 'Forecast schedule',
-    env: [],
-    fields: [
       {
         key: 'forecastDailyAt',
         label: 'Daily fetch time',
         kind: 'time',
-        hint: 'When the Tibber outlook and the KNMI weather are fetched, local time; Tibber publishes its outlook on Mondays around 17:00.',
+        hint: 'When the weather outlook is fetched, local time; Refresh fetches it at once.',
       },
       {
         key: 'forecastRetryIntervalMin',
@@ -214,6 +169,19 @@ const groups: Group[] = [
         kind: 'number',
         unit: 'min',
         hint: 'How soon a failed fetch is tried again.',
+      },
+    ],
+  },
+  {
+    title: 'OpenRouter (AI mode)',
+    env: ['OPENROUTER_API_KEY'],
+    fields: [
+      {
+        key: 'openRouterTimeoutSec',
+        label: 'Timeout',
+        kind: 'number',
+        unit: 's',
+        hint: "How long to wait for AI mode's model, at least 2 minutes. The model is chosen under Settings → Advice → AI mode.",
       },
     ],
   },

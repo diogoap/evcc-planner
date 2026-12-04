@@ -252,6 +252,9 @@ var migrations = []string{
 		data TEXT NOT NULL
 	);
 	CREATE INDEX climate_runs_depart ON climate_runs(depart_at);`,
+	// EVCC's estimated prices replace Tibber's weekly outlook: its stored
+	// outlook goes.
+	`DELETE FROM forecast_sources WHERE source = 'tibber';`,
 }
 
 // Open opens (creating if needed) the database at path and migrates it.
@@ -1094,13 +1097,6 @@ func (s *Store) SaveForecast(source string, at time.Time, payload []byte, hash, 
 		last_success_at = excluded.last_success_at, last_error = '', payload = excluded.payload,
 		content_hash = excluded.content_hash, detail = excluded.detail`,
 		source, fmtTime(at), fmtTime(at), string(payload), hash, detail)
-	return err
-}
-
-// TouchForecast records a successful check that found unchanged content.
-func (s *Store) TouchForecast(source string, at time.Time) error {
-	_, err := s.q.Exec(`UPDATE forecast_sources SET last_attempt_at = ?, last_success_at = ?, last_error = '' WHERE source = ?`,
-		fmtTime(at), fmtTime(at), source)
 	return err
 }
 

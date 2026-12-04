@@ -27,7 +27,7 @@ THIS WEEK                          [columns|list] [+ Add trip]
   9    10    11    12    13    14    15
  done  +8%  +21%  +10%  +8%  +12%   -
  defer ahead  -    keep   -   -  !   -
-(defer, charge extra, keep plan, outlook or no data; ! = to review)
+(defer, charge extra, keep plan, estimate or no data; ! = to review)
 
 MONDAY'S ADVICE
 Defer optional charging · confidence 3/3
@@ -101,7 +101,7 @@ this week's lowest prices (EUR 0.40).
 [+ Add trip] [Send plan through Tue] [Open in Trips]
 ```
 
-Trip rows keep the same on/off and edit controls as on the Trips page. Days without published prices show their estimate, labelled, and what the outlook expects (**Looks cheaper**, **Looks dearer**, **Similar**), or **No data**.
+Trip rows keep the same on/off and edit controls as on the Trips page. Days without published prices show their lowest estimated price (EVCC's planner forecast), labelled with ~ and a dashed badge, and what the estimates expect (**Looks cheaper**, **Looks dearer**, **Similar**), or **No data**.
 
 **Trips — edit individual dated journeys.**
 
@@ -216,7 +216,7 @@ CONNECTIONS — configured on the server
 EVCC              [Stub: demo feed]  [Check connection]
 Google Calendar   [iCal: demo]       [Last sync / calendars]
 Google Routes     [Stub]
-OpenRouter        [Stub]             Model: configured model
+Price forecast    [OK]               Estimated prices until Fri 11 Dec (EVCC's planner forecast)
 KNMI              [Stub]
 Home Assistant    [Not configured]
 ```

@@ -4,7 +4,7 @@
 # name, never committed):
 #   GOOGLE_CALENDAR_ICAL_URL  one or more secret iCal addresses, comma separated
 #   GOOGLE_MAPS_API_KEY       Google Routes API key
-#   OPENROUTER_API_KEY        optional: structures the weekly price outlook
+#   OPENROUTER_API_KEY        optional: AI mode's model
 #   KNMI_API_KEY              optional: KNMI weather outlook for daily advice
 #   HA_TOKEN                  optional: Home Assistant long-lived access token,
 #                             for the SoC while unplugged

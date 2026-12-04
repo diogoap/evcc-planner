@@ -4,7 +4,7 @@ Have enough charge for upcoming trips by departure time, using the cheapest prac
 
 **Decisions.**
 
-- Deterministic service with **native local development** and **Docker production packaging**: calculate trip demand and send SoC/departure targets to EVCC, which controls charging. V2 uses AI to structure external forecast text. The optional **AI mode** (2026-11-18) lets a model choose charge ahead, charge extra, and deferring, within rules the planner keeps.
+- Deterministic service with **native local development** and **Docker production packaging**: calculate trip demand and send SoC/departure targets to EVCC, which controls charging. V2 used AI to structure a weekly price outlook; since V8 later days use EVCC's estimated prices instead. The optional **AI mode** (2026-11-18) lets a model choose charge ahead, charge extra, and deferring, within rules the planner keeps.
 - Planner targets **always override the 10% minimum and 80% default limit**, without approval. EVCC's planner charges past the limit during planned slots (checked in EVCC source), so plan writes need no limit change; synchronize limits only if live validation shows otherwise. Physical vehicle/charger limits still apply.
 - **Hourly Google Calendar sync** via each calendar's **secret iCal address** (read-only; no OAuth). Manual edits apply immediately; local EVCC status/deadline checks can run more frequently.
 - **No app authentication or user accounts**; use existing network authentication. Calendar iCal URLs and external API keys remain server-side.
@@ -326,12 +326,28 @@ Car heating became **car climate**: the same, also for hot days, and with the ou
 
 </details>
 
+<details>
+<summary><b>V8 — Price forecast from EVCC</b> ✅</summary>
+
+Replace Tibber's weekly price outlook with EVCC's estimated prices for the days without published prices. UI: estimates in the chart, the week, and under Settings → Connections.
+
+✅ **Done** (2026-12-04). Rules: [AUTOMATION.md](AUTOMATION.md#charge-extra-daily-advice); setup: [README](README.md#estimated-prices-evcc-planner-forecast-optional).
+
+Decided 2026-12-04. Tibber's article came once a week (Mondays), so by the end of the week the advice had no outlook. EVCC's **planner forecast** (for example EPEX Predictor) publishes 15-minute estimates about a week ahead, refreshed daily, after the supplier's published prices; each estimated slot carries EVCC's estimate mark.
+
+- Estimates never count as published: they stay apart from the published prices every rule relies on (new-price detection, history, the plans sent to EVCC, AI windows, postponements). The planner compares the forecast with the published prices both share and ignores it when EVCC's charge or tax doesn't match the tariff's.
+- Each job of the outlook moves to the estimates at its confidence (2): charge extra's reference before tomorrow is published (tomorrow's lowest estimate, but no higher than the past week's average lowest), later days' "looks cheaper / dearer", the indication of cheaper days ahead (against the day's whole-day average), and AI mode's prompt (`{{price_estimates}}`; saved prompts with `{{tibber_outlook}}` keep working). Automatic plans act only on published prices by default, in AI mode too.
+- Tibber's connection, its settings, the OpenRouter step that structured the article, and the stored outlook are removed. KNMI stays; OpenRouter stays for AI mode.
+- Considered and not taken (2026-12-04): jeroen.nl's seven-day forecast with an 80% range (only reachable as an MCP service), and fetching EPEX Predictor directly. Measuring how far the estimates are off, and a second source, are follow-ups.
+
+</details>
+
 <details open>
-<summary><b>V8 — Optimization and explanations</b></summary>
+<summary><b>V9 — Optimization and explanations</b></summary>
 
 Check whether EVCC's optimizer should take over solar and grid scheduling, and show next to each plan what other ways to charge would cost. UI: plan comparisons.
 
-Planned 2026-11-19. Today EVCC's regular planner picks the cheap price slots for the planner's plan and charges from solar by itself. V8 first finds out whether EVCC's optimizer does better, then makes the plan easier to judge: what it costs, what the alternatives would cost, and why it was chosen.
+Planned 2026-11-19. Today EVCC's regular planner picks the cheap price slots for the planner's plan and charges from solar by itself. V9 first finds out whether EVCC's optimizer does better, then makes the plan easier to judge: what it costs, what the alternatives would cost, and why it was chosen.
 
 Found in the current code:
 

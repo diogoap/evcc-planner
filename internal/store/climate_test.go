@@ -121,3 +121,40 @@ func TestCarHeatingMakesWayForCarClimate(t *testing.T) {
 		t.Errorf("a new decision: %v", err)
 	}
 }
+
+// EVCC's estimated prices replace Tibber's outlook: its stored outlook goes,
+// KNMI's stays.
+func TestTibbersOutlookIsDropped(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "old.db")
+	db, err := sql.Open("sqlite", "file:"+path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	last := slices.IndexFunc(migrations, func(m string) bool { return strings.Contains(m, "source = 'tibber'") })
+	for _, m := range migrations[:last] {
+		if _, err := db.Exec(m); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := db.Exec(fmt.Sprintf(`PRAGMA user_version = %d`, last)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(`INSERT INTO forecast_sources (source, last_success_at, payload) VALUES
+		('tibber', '2026-11-30T18:00:00Z', '{"validFrom":"2026-11-30"}'),
+		('knmi', '2026-12-03T18:00:00Z', '{"days":[]}')`); err != nil {
+		t.Fatal(err)
+	}
+	db.Close()
+
+	s, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	if r, err := s.Forecast("tibber"); err != nil || r != nil {
+		t.Errorf("Tibber's outlook = %+v, %v", r, err)
+	}
+	if r, err := s.Forecast("knmi"); err != nil || r == nil || string(r.Payload) != `{"days":[]}` {
+		t.Errorf("KNMI's outlook = %+v, %v", r, err)
+	}
+}

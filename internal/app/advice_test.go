@@ -16,6 +16,7 @@ import (
 	"github.com/diogoap/evcc-planner/internal/clock"
 	"github.com/diogoap/evcc-planner/internal/config"
 	"github.com/diogoap/evcc-planner/internal/evcc"
+	"github.com/diogoap/evcc-planner/internal/forecast"
 	"github.com/diogoap/evcc-planner/internal/model"
 	"github.com/diogoap/evcc-planner/internal/service"
 )
@@ -590,54 +591,47 @@ func TestForecastScheduleAndFailures(t *testing.T) {
 	ta := newTestApp(t, "")
 	svc := ta.app.Service
 	ctx := context.Background()
-	first, _ := ta.app.Store.Forecast(service.SourceTibber)
+	first, _ := ta.app.Store.Forecast(service.SourceKNMI)
 
 	// Not due again before the next daily slot (18:00).
 	ta.at(time.Date(2026, 11, 10, 10, 0, 0, 0, ams))
 	svc.RefreshForecasts(ctx, false)
-	if rec, _ := ta.app.Store.Forecast(service.SourceTibber); !rec.LastAttemptAt.Equal(*first.LastAttemptAt) {
+	if rec, _ := ta.app.Store.Forecast(service.SourceKNMI); !rec.LastAttemptAt.Equal(*first.LastAttemptAt) {
 		t.Fatalf("fetched before the daily slot: %v", rec.LastAttemptAt)
 	}
-	// Due after 18:00; the unchanged article is not structured again.
+	// Due after 18:00.
 	ta.at(time.Date(2026, 11, 10, 18, 30, 0, 0, ams))
 	svc.RefreshForecasts(ctx, false)
-	rec, _ := ta.app.Store.Forecast(service.SourceTibber)
-	if !rec.LastSuccessAt.Equal(time.Date(2026, 11, 10, 18, 30, 0, 0, ams)) || rec.ContentHash != first.ContentHash ||
-		string(rec.Payload) != string(first.Payload) {
+	rec, _ := ta.app.Store.Forecast(service.SourceKNMI)
+	if !rec.LastSuccessAt.Equal(time.Date(2026, 11, 10, 18, 30, 0, 0, ams)) || rec.Payload == nil {
 		t.Fatalf("daily refresh = %+v", rec)
 	}
 
 	// A failing source keeps the last valid outlook and reports the error.
-	svc.UseIntegrations(func(i *service.Integrations) { i.Forecasts.Article = failingArticle{} })
+	svc.UseIntegrations(func(i *service.Integrations) { i.Forecasts.Weather = failingWeather{} })
 	if err := svc.RefreshForecasts(ctx, true); err == nil {
 		t.Fatal("want an error")
 	}
-	var conns []struct{ Name, Status, Detail string }
-	ta.json("GET", "/api/connections", nil, http.StatusOK, &conns)
-	found := false
-	for _, c := range conns {
-		if c.Name == "Tibber outlook" {
-			found = c.Status == "error" && strings.Contains(c.Detail, "keeping the last valid forecast")
-		}
+	if c := connection(ta, "KNMI"); c.Status != "error" || !strings.Contains(c.Detail, "keeping the last valid forecast") {
+		t.Errorf("KNMI = %+v", c)
 	}
-	if !found {
-		t.Errorf("connections = %+v", conns)
+	if rec, _ := ta.app.Store.Forecast(service.SourceKNMI); rec.Payload == nil {
+		t.Error("the last valid outlook is kept")
 	}
 }
 
-type failingArticle struct{}
+type failingWeather struct{}
 
-func (failingArticle) Name() string { return "live" }
-func (failingArticle) URL() string  { return "https://example.test" }
-func (failingArticle) Fetch(context.Context) ([]byte, error) {
-	return nil, errors.New("outlook page returned 503")
+func (failingWeather) Name() string { return "live" }
+func (failingWeather) Fetch(context.Context) (*forecast.Weather, error) {
+	return nil, errors.New("KNMI returned 503")
 }
 
 func TestForecastSecretsStayServerSide(t *testing.T) {
 	dir := t.TempDir()
 	cfgPath := filepath.Join(dir, "config.yaml")
 	yaml := "fixed_time: " + fixedNow + "\ndata_dir: " + filepath.Join(dir, "data") +
-		"\nevcc:\n  mode: stub\ncalendar:\n  mode: stub\nroutes:\n  mode: stub\ntibber:\n  mode: stub\n"
+		"\nevcc:\n  mode: stub\ncalendar:\n  mode: stub\nroutes:\n  mode: stub\n"
 	os.WriteFile(cfgPath, []byte(yaml), 0o600)
 	secrets := map[string]string{"OPENROUTER_API_KEY": "sk-or-secret-123", "KNMI_API_KEY": "knmi-secret-456"}
 	cfg, err := config.Load(config.Options{Path: cfgPath, Getenv: func(k string) string { return secrets[k] }})
@@ -656,13 +650,6 @@ func TestForecastSecretsStayServerSide(t *testing.T) {
 			if strings.Contains(string(body), secret) {
 				t.Errorf("%s exposes a secret", path)
 			}
-		}
-	}
-	var conns []struct{ Name, Status, Detail string }
-	ta.json("GET", "/api/connections", nil, http.StatusOK, &conns)
-	for _, c := range conns {
-		if c.Name == "OpenRouter" && (c.Status != "ok" || !strings.Contains(c.Detail, "claude-haiku")) {
-			t.Errorf("OpenRouter = %+v", c)
 		}
 	}
 }

@@ -2,7 +2,7 @@
 
 Instructions for AI coding agents working in this repository. Read
 [FEATURES.md](FEATURES.md) for what the app does in short (it will replace
-the plan), [PLAN.md](PLAN.md) for scope (V1–V7 are done; V8 is next) and [AUTOMATION.md](AUTOMATION.md) for the
+the plan), [PLAN.md](PLAN.md) for scope (V1–V8 are done; V9 is next) and [AUTOMATION.md](AUTOMATION.md) for the
 rules of automatic plans and notifications, and
 [README.md](README.md) for configuration and deployment. Keep FEATURES.md
 current with every feature change: concise, plain words, no internal jargon.
@@ -31,8 +31,9 @@ automatically. It needs no credentials or live services.
 - Every change goes through the activity log: mutations use `Service.change`, which
   writes the change and its audit event in one transaction (see `internal/service/activity.go`);
   external HTTP clients use `audit.Transport`. Never put secrets in events.
-- Forecast text is structured by a model, but numbers are never computed by it:
-  keep quote verification and conversions in `internal/forecast`. AI mode is
+- EVCC's estimated prices (its planner forecast) are never treated as published:
+  they travel apart from `State.PriceSlots`, which every rule reads as
+  published, and only the reads named in AUTOMATION.md use them. AI mode is
   the one place a model decides (targets and times); `internal/aiplan` checks
   every answer against the planner's rules, and prices, energy, and solar
   figures shown with it are always computed by the planner.

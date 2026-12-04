@@ -64,14 +64,16 @@ func TestTooOldDataStopsAutomaticChangesAndShows(t *testing.T) {
 
 	// The daily forecasts: two days without a fetch.
 	ta.at(time.Date(2026, 11, 11, 21, 1, 0, 0, ams))
-	for _, name := range []string{"Tibber outlook", "KNMI"} {
+	for _, name := range []string{"KNMI"} {
 		if c := connection(ta, name); c.Status != "error" || !strings.Contains(c.Detail, " · not fetched since Mon 9 Nov") ||
 			c.Fix != "The advice keeps the last forecast; Refresh tries at once." {
 			t.Errorf("%s = %+v", name, c)
 		}
 	}
+	// EVCC, the calendar, KNMI, and Home Assistant; the price forecast
+	// waits for EVCC.
 	got := ta.health()
-	if len(got) != 5 {
+	if len(got) != 4 {
 		t.Errorf("health = %q", got)
 	}
 }

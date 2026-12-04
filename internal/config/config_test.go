@@ -112,8 +112,8 @@ func TestEnvOverridesAndDemo(t *testing.T) {
 	if cfg.EVCC.Mode != ModeStub || cfg.Calendar.Mode != ModeStub || cfg.Routes.Mode != ModeStub {
 		t.Errorf("demo must force stubs: %s %s %s", cfg.EVCC.Mode, cfg.Calendar.Mode, cfg.Routes.Mode)
 	}
-	if cfg.Tibber.Mode != ModeStub || cfg.OpenRouter.Mode != ModeStub || cfg.KNMI.Mode != ModeStub {
-		t.Errorf("demo must stub forecasts: %s %s %s", cfg.Tibber.Mode, cfg.OpenRouter.Mode, cfg.KNMI.Mode)
+	if cfg.OpenRouter.Mode != ModeStub || cfg.KNMI.Mode != ModeStub {
+		t.Errorf("demo must stub the model and weather: %s %s", cfg.OpenRouter.Mode, cfg.KNMI.Mode)
 	}
 	if cfg.HomeAssistant.Mode != ModeStub {
 		t.Errorf("demo must stub Home Assistant: %s", cfg.HomeAssistant.Mode)

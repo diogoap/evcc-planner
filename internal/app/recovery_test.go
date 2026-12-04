@@ -59,7 +59,7 @@ func TestConnectionsOfferWhatCanBeDoneNow(t *testing.T) {
 		actions[c.Name] = strings.Join(c.Actions, ",")
 	}
 	want := map[string]string{"EVCC": "check", "Google Calendar": "sync", "Google Routes": "check",
-		"Tibber outlook": "refresh", "OpenRouter": "", "KNMI": "refresh", "Home Assistant": "check", "Phone notifications": ""}
+		"Price forecast": "", "KNMI": "refresh", "Home Assistant": "check", "Phone notifications": ""}
 	for name, w := range want {
 		if actions[name] != w {
 			t.Errorf("%s offers %q, want %q", name, actions[name], w)

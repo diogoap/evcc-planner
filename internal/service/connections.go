@@ -187,7 +187,7 @@ func (s *Service) ConnectionSettings() ConnectionSettingsView {
 // from the defaults are stored; the others keep following them.
 func (s *Service) SaveConnections(ctx context.Context, v model.ConnectionSettings) (ConnectionSettingsView, error) {
 	for _, f := range []*string{&v.EVCCURL, &v.EVCCVehicle, &v.HAURL, &v.HASoCEntity, &v.HARangeEntity, &v.HAUpdatedEntity,
-		&v.TibberURL, &v.OpenRouterModel, &v.KNMIDataset, &v.KNMIVersion, &v.ForecastDailyAt} {
+		&v.KNMIDataset, &v.KNMIVersion, &v.ForecastDailyAt} {
 		*f = strings.TrimSpace(*f)
 	}
 	if err := v.Validate(); err != nil {

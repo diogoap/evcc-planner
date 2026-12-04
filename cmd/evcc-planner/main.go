@@ -18,6 +18,7 @@ import (
 
 	"github.com/diogoap/evcc-planner/internal/app"
 	"github.com/diogoap/evcc-planner/internal/config"
+	"github.com/diogoap/evcc-planner/internal/forecast"
 )
 
 func main() {
@@ -98,7 +99,7 @@ func run() error {
 	clients := a.Service.Clients()
 	log.Info("evcc-planner listening", "addr", "http://"+ln.Addr().String(), "demo", cfg.Demo,
 		"evcc", cfg.EVCC.Mode, "calendar", cfg.Calendar.Mode, "routes", clients.Routes.Router.Name(),
-		"outlook", clients.Forecasts.Article.Name()+"/"+clients.Forecasts.Extractor.Name(), "db", cfg.DBPath())
+		"weather", weatherName(clients.Forecasts.Weather), "db", cfg.DBPath())
 
 	errc := make(chan error, 1)
 	go func() { errc <- httpServer.Serve(ln) }()
@@ -121,4 +122,12 @@ func run() error {
 	wait()
 	log.Info("stopped")
 	return nil
+}
+
+// weatherName is KNMI's source for the start log: live, stub, or off.
+func weatherName(w forecast.WeatherSource) string {
+	if w == nil {
+		return "off"
+	}
+	return w.Name()
 }

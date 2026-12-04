@@ -43,7 +43,6 @@ type Config struct {
 	EVCC          EVCCConfig          `yaml:"evcc"`
 	Calendar      CalendarConfig      `yaml:"calendar"`
 	Routes        RoutesConfig        `yaml:"routes"`
-	Tibber        TibberConfig        `yaml:"tibber"`
 	OpenRouter    OpenRouterConfig    `yaml:"openrouter"`
 	KNMI          KNMIConfig          `yaml:"knmi"`
 	HomeAssistant HomeAssistantConfig `yaml:"homeassistant"`
@@ -93,14 +92,9 @@ type RoutesConfig struct {
 	APIKey    string `yaml:"-"`
 }
 
-// TibberConfig selects the live or stub outlook article; its address is
-// edited in Settings → Connections.
-type TibberConfig struct {
-	Mode string `yaml:"mode"`
-}
-
-// OpenRouterConfig: the base URL receives the API key, so it stays in
-// config; the model is edited in Settings → Connections.
+// OpenRouterConfig is AI mode's model access: the base URL receives the API
+// key, so it stays in config; the model is chosen under Settings → Advice →
+// AI mode.
 type OpenRouterConfig struct {
 	Mode      string `yaml:"mode"`
 	BaseURL   string `yaml:"base_url"`
@@ -184,7 +178,6 @@ func Default() Config {
 		Routes: RoutesConfig{
 			Mode: ModeGoogle, APIKeyEnv: "GOOGLE_MAPS_API_KEY", BaseURL: "https://routes.googleapis.com",
 		},
-		Tibber: TibberConfig{Mode: ModeLive},
 		OpenRouter: OpenRouterConfig{
 			Mode: ModeLive, BaseURL: "https://openrouter.ai/api/v1", APIKeyEnv: "OPENROUTER_API_KEY",
 		},
@@ -365,7 +358,7 @@ func calendarID(raw string) string {
 func (c *Config) finish() error {
 	if c.Demo {
 		c.EVCC.Mode, c.Calendar.Mode, c.Routes.Mode = ModeStub, ModeStub, ModeStub
-		c.Tibber.Mode, c.OpenRouter.Mode, c.KNMI.Mode = ModeStub, ModeStub, ModeStub
+		c.OpenRouter.Mode, c.KNMI.Mode = ModeStub, ModeStub
 		c.HomeAssistant.Mode = ModeStub
 	}
 	loc, err := time.LoadLocation(c.Timezone)
@@ -390,8 +383,6 @@ func (c *Config) finish() error {
 		return fmt.Errorf("calendar.mode must be %q or %q", ModeICal, ModeStub)
 	case c.Routes.Mode != ModeGoogle && c.Routes.Mode != ModeStub:
 		return fmt.Errorf("routes.mode must be %q or %q", ModeGoogle, ModeStub)
-	case c.Tibber.Mode != ModeLive && c.Tibber.Mode != ModeStub:
-		return fmt.Errorf("tibber.mode must be %q or %q", ModeLive, ModeStub)
 	case c.OpenRouter.Mode != ModeLive && c.OpenRouter.Mode != ModeStub:
 		return fmt.Errorf("openrouter.mode must be %q or %q", ModeLive, ModeStub)
 	case c.KNMI.Mode != ModeLive && c.KNMI.Mode != ModeStub:

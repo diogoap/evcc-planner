@@ -33,17 +33,16 @@ type ConnectionSettings struct {
 	RoutesCacheTTLHours    int  `json:"routesCacheTtlHours"`
 	RoutesMonthlyFreeCalls int  `json:"routesMonthlyFreeCalls"` // shown next to the calls made; 0 hides it
 
-	TibberURL string `json:"tibberUrl"`
-
-	OpenRouterModel      string `json:"openRouterModel"` // must support strict JSON Schema output
-	OpenRouterTimeoutSec int    `json:"openRouterTimeoutSec"`
+	// OpenRouterTimeoutSec is how long AI mode waits for its model (at
+	// least two minutes, whatever is set).
+	OpenRouterTimeoutSec int `json:"openRouterTimeoutSec"`
 
 	KNMIDataset string `json:"knmiDataset"`
 	KNMIVersion string `json:"knmiVersion"`
 
-	ForecastDailyAt          string  `json:"forecastDailyAt"` // local HH:MM
-	ForecastRetryIntervalMin int     `json:"forecastRetryIntervalMin"`
-	ForecastVATPct           float64 `json:"forecastVatPct"`
+	// KNMI's outlook is fetched daily at ForecastDailyAt (local HH:MM).
+	ForecastDailyAt          string `json:"forecastDailyAt"`
+	ForecastRetryIntervalMin int    `json:"forecastRetryIntervalMin"`
 
 	RetentionDays int `json:"retentionDays"`
 }
@@ -55,10 +54,9 @@ func DefaultConnectionSettings() ConnectionSettings {
 		HAURL: "http://127.0.0.1:8123", HAPollIntervalMin: 10, HATimeoutSec: 10,
 		CalendarSyncIntervalMin: 60,
 		RoutesTrafficAware:      true, RoutesCacheTTLHours: 168, RoutesMonthlyFreeCalls: 5000,
-		TibberURL:       "https://tibber.com/nl/stroomprijsprognose",
-		OpenRouterModel: "anthropic/claude-haiku-5.5", OpenRouterTimeoutSec: 60,
-		KNMIDataset: "outlook_weather_forecast", KNMIVersion: "1.0",
-		ForecastDailyAt: "18:00", ForecastRetryIntervalMin: 60, ForecastVATPct: 21,
+		OpenRouterTimeoutSec: 60,
+		KNMIDataset:          "outlook_weather_forecast", KNMIVersion: "1.0",
+		ForecastDailyAt: "18:00", ForecastRetryIntervalMin: 60,
 		RetentionDays: 90,
 	}
 }
@@ -69,7 +67,7 @@ var EntityID = regexp.MustCompile(`^[a-z0-9_]+\.[a-z0-9_]+$`)
 // Validate reports the first invalid field.
 func (c ConnectionSettings) Validate() error {
 	for _, u := range []struct{ name, v string }{
-		{"EVCC address", c.EVCCURL}, {"Home Assistant address", c.HAURL}, {"Tibber outlook page", c.TibberURL},
+		{"EVCC address", c.EVCCURL}, {"Home Assistant address", c.HAURL},
 	} {
 		if err := checkURL(u.v); err != nil {
 			return fmt.Errorf("%s: %w", u.name, err)
@@ -96,7 +94,6 @@ func (c ConnectionSettings) Validate() error {
 		{"monthly free route calls", float64(c.RoutesMonthlyFreeCalls), 0, 1_000_000},
 		{"OpenRouter timeout", float64(c.OpenRouterTimeoutSec), 5, 600},
 		{"forecast retry interval", float64(c.ForecastRetryIntervalMin), 1, 24 * 60},
-		{"VAT", c.ForecastVATPct, 0, 50},
 		{"history retention", float64(c.RetentionDays), 7, 3650},
 	}
 	for _, r := range ranges {
@@ -104,10 +101,7 @@ func (c ConnectionSettings) Validate() error {
 			return fmt.Errorf("%s must be between %g and %g", r.name, r.lo, r.h)
 		}
 	}
-	switch {
-	case strings.TrimSpace(c.OpenRouterModel) == "":
-		return fmt.Errorf("OpenRouter model is required")
-	case strings.TrimSpace(c.KNMIDataset) == "" || strings.TrimSpace(c.KNMIVersion) == "":
+	if strings.TrimSpace(c.KNMIDataset) == "" || strings.TrimSpace(c.KNMIVersion) == "" {
 		return fmt.Errorf("KNMI dataset and version are required")
 	}
 	if _, err := time.Parse("15:04", c.ForecastDailyAt); err != nil {

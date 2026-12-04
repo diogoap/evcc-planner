@@ -16,7 +16,7 @@ import (
 // log: what it was for, the HTTP status, duration, and response size. Query
 // strings are never recorded, and with HideURL neither is the path.
 type Transport struct {
-	Service  string // google_routes, calendar, tibber, openrouter, knmi
+	Service  string // google_routes, calendar, openrouter, knmi
 	Base     http.RoundTripper
 	Recorder *Recorder
 	// Label summarizes a request when its context carries no Call.

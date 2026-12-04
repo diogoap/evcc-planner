@@ -134,7 +134,7 @@ const screens: Screen[] = [
     name: 'settings-connections-forecasts',
     open: async (page) => {
       await settingsTab('Connections')(page)
-      for (const id of ['price-forecast', 'price-outlook', 'weather-outlook'])
+      for (const id of ['price-forecast', 'weather-outlook'])
         await page.getByTestId(id).getByText('Details', { exact: true }).click()
       await expect(page.getByTestId('weather-outlook').getByRole('table')).toBeVisible()
     },

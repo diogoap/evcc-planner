@@ -473,7 +473,7 @@ func TestExternalCallsAreRecordedWithoutSecrets(t *testing.T) {
 
 	dir := t.TempDir()
 	yaml := "fixed_time: " + fixedNow + "\ndata_dir: " + filepath.Join(dir, "data") +
-		"\nevcc:\n  mode: stub\ntibber:\n  mode: stub\nroutes:\n  base_url: " + google.URL +
+		"\nevcc:\n  mode: stub\nroutes:\n  base_url: " + google.URL +
 		"\nopenrouter:\n  base_url: " + openrouter.URL + "\nknmi:\n  base_url: " + knmi.URL + "\n"
 	cfgPath := filepath.Join(dir, "config.yaml")
 	os.WriteFile(cfgPath, []byte(yaml), 0o600)
@@ -541,7 +541,7 @@ func TestExternalCallsAreRecordedWithoutSecrets(t *testing.T) {
 	ta.plan()
 	log.none("cached routes")
 
-	// Forecasts from the daily job: a failing OpenRouter call and KNMI's three requests.
+	// Forecasts from the daily job: KNMI's three requests.
 	a.Service.RefreshForecasts(context.Background(), true)
 	var labels []string
 	for _, e := range log.fresh() {
@@ -550,7 +550,7 @@ func TestExternalCallsAreRecordedWithoutSecrets(t *testing.T) {
 		}
 		labels = append(labels, e.Service+" "+e.Outcome)
 	}
-	if strings.Join(labels, ",") != "openrouter failure,knmi success,knmi success,knmi success" {
+	if strings.Join(labels, ",") != "knmi success,knmi success,knmi success" {
 		t.Errorf("forecast calls = %v", labels)
 	}
 
@@ -574,10 +574,10 @@ func TestExternalCallsAreRecordedWithoutSecrets(t *testing.T) {
 		got[s.Service] = [4]int{s.Calls, s.Failures, s.FreeCalls, live}
 	}
 	want := map[string][4]int{
-		"google_routes": {len(routes), 0, 5000, 1}, "calendar": {4, 2, 0, 1}, "tibber": {0, 0, 0, 0},
-		"openrouter": {1, 1, 0, 1}, "knmi": {3, 0, 0, 1},
+		"google_routes": {len(routes), 0, 5000, 1}, "calendar": {4, 2, 0, 1},
+		"openrouter": {0, 0, 0, 1}, "knmi": {3, 0, 0, 1},
 	}
-	if usage.Month != "2026-11" || len(got) != 5 {
+	if usage.Month != "2026-11" || len(got) != 4 {
 		t.Errorf("usage = %+v", usage)
 	}
 	for k, v := range want {

@@ -1,3 +1,5 @@
+// Package forecast ingests KNMI's multi-day weather outlook for charging
+// advice: wind, and sunshine for the days after EVCC's solar forecast.
 package forecast
 
 import (
@@ -12,6 +14,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/diogoap/evcc-planner/internal/clock"
 	"github.com/diogoap/evcc-planner/internal/localtime"
@@ -292,4 +295,13 @@ func (s StubKNMI) Fetch(ctx context.Context) (*Weather, error) {
 		})
 	}
 	return w, nil
+}
+
+func clip(s string, n int) string {
+	s = strings.TrimSpace(s)
+	if utf8.RuneCountInString(s) <= n {
+		return s
+	}
+	r := []rune(s)
+	return strings.TrimSpace(string(r[:n-1])) + "…"
 }

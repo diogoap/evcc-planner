@@ -28,14 +28,11 @@ const defaults: ConnectionSettings = {
   routesTrafficAware: true,
   routesCacheTtlHours: 168,
   routesMonthlyFreeCalls: 5000,
-  tibberUrl: 'https://tibber.com/nl/stroomprijsprognose',
-  openRouterModel: 'anthropic/claude-haiku-5.5',
   openRouterTimeoutSec: 60,
   knmiDataset: 'outlook_weather_forecast',
   knmiVersion: '1.0',
   forecastDailyAt: '18:00',
   forecastRetryIntervalMin: 60,
-  forecastVatPct: 21,
   retentionDays: 90,
 }
 
@@ -104,10 +101,8 @@ describe('ConnectionSettingsForm', () => {
       'Home Assistant (always-on SoC)',
       'Google Calendar',
       'Google Routes',
-      'Tibber outlook',
-      'OpenRouter',
       'KNMI',
-      'Forecast schedule',
+      'OpenRouter (AI mode)',
       'History',
     ])
     const group = (title: string) => w.get(`[data-testid="connection-group-${title}"]`)
@@ -115,16 +110,17 @@ describe('ConnectionSettingsForm', () => {
       group(title)
         .findAll('input')
         .map((i) => i.attributes('data-testid'))
-    expect(inputs('Tibber outlook')).toEqual(['connection-tibberUrl', 'connection-forecastVatPct'])
-    expect(inputs('OpenRouter')).toEqual(['connection-openRouterModel', 'connection-openRouterTimeoutSec'])
-    expect(inputs('KNMI')).toEqual(['connection-knmiDataset', 'connection-knmiVersion'])
-    // Shared by the Tibber outlook and KNMI.
-    expect(inputs('Forecast schedule')).toEqual([
+    // KNMI with its daily fetch.
+    expect(inputs('KNMI')).toEqual([
+      'connection-knmiDataset',
+      'connection-knmiVersion',
       'connection-forecastDailyAt',
       'connection-forecastRetryIntervalMin',
     ])
-    expect(group('Tibber outlook').find('[data-testid=connection-env]').exists()).toBe(false)
-    expect(group('OpenRouter').get('[data-testid=connection-env]').text()).toBe('OPENROUTER_API_KEY: set')
+    expect(inputs('OpenRouter (AI mode)')).toEqual(['connection-openRouterTimeoutSec'])
+    expect(group('OpenRouter (AI mode)').get('[data-testid=connection-env]').text()).toBe(
+      'OPENROUTER_API_KEY: set',
+    )
     expect(group('KNMI').get('[data-testid=connection-env]').text()).toBe('KNMI_API_KEY: not set')
   })
 

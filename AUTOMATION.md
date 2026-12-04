@@ -888,7 +888,6 @@ Settings → Connections.
 | Home Assistant | No answer at the last 3 checks (30 minutes by default) | The SoC comes from EVCC while plugged in, otherwise the last known | Its connection, health line |
 | Calendars | No sync for 3 syncs (3 hours by default) | Trips stay as last synced | Its connection ("6 events, last synced 19:00"), health line |
 | Estimated prices | Come with EVCC's state | Unused while EVCC is too old, or when they don't match the published prices (EVCC's charge or tax differs from the tariff's) | The Price forecast connection and the health line; the advice's sources |
-| Tibber outlook | No fetch for 2 days | No longer used by the advice | Its connection and the health line |
 | KNMI weather | No fetch for 2 days; an outlook issued more than 36 hours ago | Advice keeps the last outlook, marked stale | Its connection and the health line (fetch); the advice's sources (outlook) |
 | Outside temperature (car climate) | 2 hours | Heating and cooling skip the departure | Settings → Climate ("Unknown · … was last updated 05:12, more than 2 hours ago") |
 | AI plan | 30 hours | The automatic rules apply | AI plan row on the Overview |

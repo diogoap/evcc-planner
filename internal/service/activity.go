@@ -269,10 +269,9 @@ var settingLabels = map[string]string{
 	"haUpdatedEntity": "Home Assistant reading-time sensor", "haPollIntervalMin": "Home Assistant poll interval",
 	"haTimeoutSec": "Home Assistant timeout", "calendarSyncIntervalMin": "calendar sync interval",
 	"routesTrafficAware": "traffic-aware routes", "routesCacheTtlHours": "route cache",
-	"routesMonthlyFreeCalls": "free route calls", "tibberUrl": "Tibber outlook page",
-	"openRouterModel": "OpenRouter model", "openRouterTimeoutSec": "OpenRouter timeout",
+	"routesMonthlyFreeCalls": "free route calls", "openRouterTimeoutSec": "OpenRouter timeout",
 	"knmiDataset": "KNMI dataset", "knmiVersion": "KNMI version", "forecastDailyAt": "daily forecast time",
-	"forecastRetryIntervalMin": "forecast retry interval", "forecastVatPct": "VAT", "retentionDays": "history retention",
+	"forecastRetryIntervalMin": "forecast retry interval", "retentionDays": "history retention",
 	// AI settings.
 	"maxRunsPerDay": "runs per day", "onPrices": "run after new prices", "onPlugIn": "run on plug-in",
 	"model": "AI model", "prompt": "prompt", "goals": "goals",
@@ -452,7 +451,6 @@ type ServiceUsage struct {
 const (
 	APIGoogleRoutes = "google_routes"
 	APICalendar     = "calendar"
-	APITibber       = "tibber"
 	APIOpenRouter   = "openrouter"
 	APIKNMI         = "knmi"
 )
@@ -480,9 +478,7 @@ func (s *Service) APIUsage(month string) (*UsageView, error) {
 	services := []ServiceUsage{
 		{Service: APIGoogleRoutes, Name: "Google Routes", Live: s.Clients().Routes.Router.Name() != "stub", FreeCalls: s.Conn().RoutesMonthlyFreeCalls},
 		{Service: APICalendar, Name: "Google Calendar feeds", Live: s.Cfg.Calendar.Mode != config.ModeStub && len(s.Calendar.Calendars) > 0},
-		{Service: APITibber, Name: "Tibber outlook page", Live: f.Article.Name() == "live"},
-		{Service: APIOpenRouter, Name: "OpenRouter", Live: f.Extractor.Name() == "openrouter" ||
-			(s.Clients().AI != nil && s.Clients().AI.Name() == "openrouter")},
+		{Service: APIOpenRouter, Name: "OpenRouter (AI mode)", Live: s.Clients().AI != nil && s.Clients().AI.Name() == "openrouter"},
 		{Service: APIKNMI, Name: "KNMI Open Data", Live: weatherLive},
 	}
 	for i := range services {

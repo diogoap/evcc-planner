@@ -901,14 +901,11 @@ export interface ConnectionSettings {
   routesTrafficAware: boolean
   routesCacheTtlHours: number
   routesMonthlyFreeCalls: number
-  tibberUrl: string
-  openRouterModel: string
   openRouterTimeoutSec: number
   knmiDataset: string
   knmiVersion: string
   forecastDailyAt: string
   forecastRetryIntervalMin: number
-  forecastVatPct: number
   retentionDays: number
 }
 
@@ -925,31 +922,6 @@ export interface ConnectionSettingsView {
   env: EnvValue[]
   /** The status after a save checked EVCC and Home Assistant. */
   connections?: Connection[]
-}
-
-/** A retail price from the outlook, EUR/kWh incl. VAT, with how it was obtained. */
-export interface OutlookPrice {
-  eurPerKWh: number
-  provenance: 'stated' | 'converted'
-  detail: string
-  /** The article's words it comes from. */
-  quote: string
-}
-
-/** Tibber's weekly price outlook as stored after checking. */
-export interface PriceOutlook {
-  sourceUrl: string
-  fetchedAt: string
-  validFrom: string
-  validTo: string
-  /** How the article was structured (model or pattern stub). */
-  extraction: string
-  /** 1 low, 2 medium, 3 high: how much the article quantifies. */
-  confidence: number
-  weekly: { summary: string; trend: string; price: OutlookPrice | null }
-  days: { date: string; price: OutlookPrice | null; level: string; note: string }[]
-  /** Values dropped during validation. */
-  warnings: string[]
 }
 
 /** One day of KNMI's outlook; KNMI gives a low and a high estimate. */
@@ -977,9 +949,8 @@ export interface WeatherOutlook {
   days: WeatherOutlookDay[]
 }
 
-/** The stored forecasts, so prices can be traced to the article. */
+/** The stored KNMI forecast. */
 export interface Forecasts {
-  outlook: PriceOutlook | null
   weather: WeatherOutlook | null
 }
 

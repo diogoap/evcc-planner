@@ -52,8 +52,8 @@ Demo mode (`make dev`) on Monday 9 November 2026 at 19:00, with sample data.
 route-based energy and SoC targets, feasibility, plan previews, and a
 confirmed, manual **Send plan to EVCC**.
 
-**V2:** daily forecast ingestion (Tibber's weekly price outlook structured
-with OpenRouter, KNMI's weather outlook) and one advisory recommendation per
+**V2:** daily forecast ingestion (KNMI's weather outlook, and a weekly price
+outlook since replaced by EVCC's estimated prices, see V8) and one advisory recommendation per
 day (charge extra, defer, or nothing), with confirmed **Create extra plan**
 and **Review postponement** actions that are undone when they expire.
 Optional auto-apply, off by default.
@@ -83,6 +83,11 @@ and when to wait for cheaper prices, from the prices, trips, estimates,
 weather, and the past 30 days. The planner still charges every trip's own
 minimum and checks every answer. The prompt, with placeholders for the data,
 is edited under Settings → Advice → AI mode.
+
+**V8:** EVCC's estimated prices (its planner forecast, such as EPEX
+Predictor) for the days after the published ones, about a week ahead, in
+place of Tibber's weekly outlook: in the chart, the week, the advice, and AI
+mode, always marked as estimates.
 
 **Price history:** each day's lowest, average, and highest published price,
 planned km and their energy, and KNMI's wind and sun, saved as the day starts
@@ -120,7 +125,7 @@ out, or `"key"` to refuse its key; `"fault": ""` brings it back).
 | `make verify` | Go format/vet/tests, web format/lint/types/tests, production build, browser tests. Must pass before pushing. |
 | `make test` | Fast Go and web unit tests only. |
 | `make e2e` | Build, then run the Playwright browser tests (desktop and phone), including layout and accessibility checks of every key screen in light and dark. |
-| `make test-live` | Read-only checks against your real EVCC (state and, when plugged in, a plan preview), Home Assistant (its battery, range, timestamp, temperature, and climate entities; nothing is turned on), and the forecast sources (Tibber page; KNMI with a key; OpenRouter only with `LIVE_OPENROUTER=1`). It does not read the app's database, so give it the addresses: `EVCC_URL=http://… HA_URL=http://… make test-live` (or put them in `.env`; the app itself ignores them). |
+| `make test-live` | Read-only checks against your real EVCC (state and, when plugged in, a plan preview), Home Assistant (its battery, range, timestamp, temperature, and climate entities; nothing is turned on), and KNMI's outlook (with a key). It does not read the app's database, so give it the addresses: `EVCC_URL=http://… HA_URL=http://… make test-live` (or put them in `.env`; the app itself ignores them). |
 | `make docker-smoke` | Build the production image, start it, check health/UI/API, report image size and idle memory. |
 | `make run` | Production build, run locally with your real config. |
 | `make fmt` / `make lint` / `make clean` | Format, lint, remove build output. |
@@ -152,10 +157,8 @@ database, and applied at once, without a restart:
   sensors, poll interval (10 min), timeout.
 - **Google Calendar:** sync interval (1 h). **Google Routes:** traffic-aware
   routes, route cache (1 week), free calls per month (5,000).
-- **Tibber outlook:** outlook page, VAT (21%). **OpenRouter:** model and
-  timeout. **KNMI:** dataset and version.
-- **Forecast schedule** (Tibber outlook and KNMI): daily fetch time (18:00),
-  retry interval (1 h).
+- **KNMI:** dataset and version, daily fetch time (18:00), retry interval
+  (1 h). **OpenRouter (AI mode):** timeout (at least 2 minutes).
 - **History:** how many days to keep (90).
 
 Each field shows its default (the addresses default to `127.0.0.1`, so
@@ -244,17 +247,10 @@ automatic plans act only on published prices unless you lower the minimum
 confidence (in AI mode too). EVCC's own planner also uses the planner
 forecast for its charging plans, estimates included.
 
-### Daily advice: OpenRouter and KNMI (optional)
+### Daily advice: KNMI and AI mode's OpenRouter (optional)
 
-- **OpenRouter** structures Tibber's weekly outlook article. Create a key at
-  openrouter.ai and set `OPENROUTER_API_KEY`. The model (Settings →
-  Connections) must support structured outputs. The planner downloads the page itself and
-  sends only the article text (about 2,000 characters; no link, tools, or web
-  access). The article changes weekly and an unchanged one is not sent again,
-  so cost is a fraction of a cent a week.
-  Without a key a labelled pattern-based stub reads only the article's summary
-  lines (report period, weekly average, dearest and cheapest day).
-- **AI mode** uses the same key. Its model is set under Settings → Advice → AI mode (default
+- **AI mode** needs an OpenRouter key: create one at openrouter.ai and set
+  `OPENROUTER_API_KEY`. Its model is set under Settings → Advice → AI mode (default
   `~anthropic/claude-haiku-latest`) and also needs strict structured outputs; a
   run sends the prompt with a week of data (about 3,000 tokens) and gets
   about 1,000 back, at most three times a day by default. Without a key AI
@@ -268,10 +264,10 @@ forecast for its charging plans, estimates included.
 - **Local sun** comes from the solar forecast configured in EVCC (today and
   tomorrow), read from EVCC's state; nothing to set up here.
 
-Both are fetched once a day at the daily fetch time (18:00 by default; Settings →
-Connections, where each forecast's row also has **Refresh** and shows the
-latest outlook, with its details folded); failures retry hourly and keep the
-last valid forecast.
+KNMI's outlook is fetched once a day at the daily fetch time (18:00 by
+default; Settings → Connections, where its row also has **Refresh** and shows
+the latest outlook, with its details folded); failures retry hourly and keep
+the last valid forecast.
 
 ### Home Assistant: always-on SoC (optional)
 
@@ -562,8 +558,8 @@ The **Activity** page lists, newest first, everything the planner did:
   from advice, notifications sent), or a notification (a button pressed on
   the phone).
 - **External API calls:** every request to Google Routes (route and time slot;
-  cache hits make no call), the calendar feeds, the Tibber page, OpenRouter,
-  and KNMI, with HTTP status, duration, and size. Calls to EVCC and Home
+  cache hits make no call), the calendar feeds, OpenRouter (AI mode), and
+  KNMI, with HTTP status, duration, and size. Calls to EVCC and Home
   Assistant on your network are not logged; writes to EVCC are logged as changes. The page shows
   each month's calls per service, with Google Routes against its free
   allowance (free calls per month, Settings → Connections).
@@ -588,7 +584,7 @@ next eight days.
 - The image has no shell. For one beside the app (same network, data at `/data`):
   `docker run --rm -it --network container:evcc-planner -v /opt/evcc-planner/data:/data busybox sh`
 - `GET /healthz`, `GET /readyz`, `GET /api/connections` (integration status, no secrets),
-  `GET /api/forecasts` (the stored outlook and weather payloads),
+  `GET /api/forecasts` (the stored KNMI weather payload),
   `GET /api/activity` (the activity log, including failed external calls),
   `GET /api/history?from=YYYY-MM-DD` (the saved days of the price history),
   `GET /api/ai` (AI mode's status and latest run) and `GET /api/ai/runs/{id}`
@@ -608,9 +604,9 @@ internal/app       wiring shared by the server and API tests
 internal/planner   pure SoC/energy/feasibility planning
 internal/advice    pure daily charging advice
 internal/aiplan    AI mode: prompt placeholders, answer schema, and checks (pure)
-internal/openrouter  OpenRouter client shared by the forecast and AI mode
+internal/openrouter  OpenRouter client for AI mode
 internal/audit     activity log support: request source, redaction, auditing HTTP transport
-internal/forecast  Tibber outlook extraction (OpenRouter or pattern stub), validation, KNMI outlook
+internal/forecast  KNMI's weather outlook
 internal/trips     merges manual, recurring, and calendar trips with local edits
 internal/calendar  iCal parsing, trip classification, sync, demo feed
 internal/routes    Google Routes client, stub, cache

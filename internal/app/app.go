@@ -194,8 +194,7 @@ func New(cfg *config.Config, log *slog.Logger) (*App, error) {
 // logNotes warns at start about integrations that fall back or are off.
 func logNotes(log *slog.Logger, i service.Integrations) {
 	for name, note := range map[string]string{
-		"google routes": i.RoutesNote, "openrouter": i.Forecasts.ExtractorNote,
-		"knmi": i.Forecasts.WeatherNote, "home assistant": i.HANote,
+		"google routes": i.RoutesNote, "knmi": i.Forecasts.WeatherNote, "home assistant": i.HANote,
 	} {
 		if note != "" {
 			log.Warn(name+" not fully configured", "note", note)
@@ -218,28 +217,11 @@ func routesRouter(cfg *config.Config, cs model.ConnectionSettings, clk clock.Clo
 	}, ""
 }
 
-// forecasts builds the forecast sources for the configured modes. Without an
-// OpenRouter key the labelled pattern-based stub structures the article;
-// without a KNMI key there is no weather outlook.
+// forecasts builds KNMI's weather outlook for the configured mode; without
+// a KNMI key there is none.
 func forecasts(cfg *config.Config, cs model.ConnectionSettings, clk clock.Clock,
 	client func(string, time.Duration, ...func(*audit.Transport)) *http.Client) service.Forecasts {
-	f := service.Forecasts{
-		Article:   forecast.HTTPArticle{PageURL: cs.TibberURL, HTTP: client(service.APITibber, 30*time.Second)},
-		Extractor: forecast.Pattern{},
-	}
-	if cfg.Tibber.Mode == config.ModeStub {
-		f.Article = forecast.StubArticle{Clock: clk, Location: cfg.Location}
-	}
-	if cfg.OpenRouter.Mode == config.ModeLive {
-		if cfg.OpenRouter.APIKey == "" {
-			f.ExtractorNote = "No API key (" + cfg.OpenRouter.APIKeyEnv + "); using the pattern-based stub"
-		} else {
-			f.Extractor = &forecast.OpenRouter{
-				BaseURL: cfg.OpenRouter.BaseURL, APIKey: cfg.OpenRouter.APIKey, Model: cs.OpenRouterModel,
-				HTTP: client(service.APIOpenRouter, cs.OpenRouterTimeout()),
-			}
-		}
-	}
+	var f service.Forecasts
 	switch {
 	case cfg.KNMI.Mode == config.ModeStub:
 		f.Weather = forecast.StubKNMI{Clock: clk, Location: cfg.Location}
@@ -257,8 +239,8 @@ func forecasts(cfg *config.Config, cs model.ConnectionSettings, clk clock.Clock,
 
 // aiDecider builds AI mode's decision maker: a model through OpenRouter, or
 // the labelled stand-in in stub mode. Without a key there is none, and AI
-// mode keeps the automatic rules. A week's plan takes longer than an
-// article, so it gets at least two minutes.
+// mode keeps the automatic rules. A week's plan takes a while, so it gets
+// at least two minutes.
 func aiDecider(cfg *config.Config, cs model.ConnectionSettings,
 	client func(string, time.Duration, ...func(*audit.Transport)) *http.Client) (aiplan.Decider, string) {
 	switch {

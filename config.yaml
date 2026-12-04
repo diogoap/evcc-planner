@@ -34,16 +34,15 @@ routes:
   api_key_env: GOOGLE_MAPS_API_KEY
   base_url: https://routes.googleapis.com
 
-# Daily advice inputs, fetched once a day (Settings → Connections); the last
-# valid forecast is kept when a fetch fails.
-tibber:
-  mode: live               # live | stub
-
+# AI mode's model (Settings → Advice → AI mode); without a key AI mode keeps
+# the automatic rules.
 openrouter:
-  mode: live               # live | stub (live without a key uses the pattern-based stub)
+  mode: live               # live | stub
   api_key_env: OPENROUTER_API_KEY
   base_url: https://openrouter.ai/api/v1
 
+# Weather for the daily advice, fetched once a day (Settings → Connections);
+# the last valid forecast is kept when a fetch fails.
 knmi:
   mode: live               # live | stub (live without a key: no weather outlook)
   api_key_env: KNMI_API_KEY

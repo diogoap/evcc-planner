@@ -241,7 +241,7 @@ func TestHomeAssistantConfiguredFromSettings(t *testing.T) {
 
 	dir := t.TempDir()
 	yaml := "fixed_time: " + fixedNow + "\ndata_dir: " + filepath.Join(dir, "data") +
-		"\nevcc:\n  mode: stub\ncalendar:\n  mode: stub\nroutes:\n  mode: stub\ntibber:\n  mode: stub\n" +
+		"\nevcc:\n  mode: stub\ncalendar:\n  mode: stub\nroutes:\n  mode: stub\n" +
 		"openrouter:\n  mode: stub\nknmi:\n  mode: stub\n"
 	cfgPath := filepath.Join(dir, "config.yaml")
 	os.WriteFile(cfgPath, []byte(yaml), 0o600)

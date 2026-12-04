@@ -192,33 +192,17 @@ func (refusingWeather) Fetch(context.Context) (*forecast.Weather, error) {
 	return nil, fmt.Errorf("knmi: %w", &rejected.Error{What: "API key", Status: 401, Message: "Authorization field missing"})
 }
 
-type refusingExtractor struct{}
-
-func (refusingExtractor) Name() string  { return "openrouter" }
-func (refusingExtractor) Label() string { return "OpenRouter test/model" }
-func (refusingExtractor) Extract(context.Context, forecast.ExtractRequest) (forecast.Extraction, forecast.Usage, error) {
-	return forecast.Extraction{}, forecast.Usage{}, fmt.Errorf("openrouter: %w",
-		&rejected.Error{What: "API key", Status: 401, Message: "No auth credentials found"})
-}
-
 func TestRejectedForecastKeysAreRecognisedFromTheSavedError(t *testing.T) {
 	ta := newTestApp(t, "")
 	svc := ta.app.Service
 	svc.UseIntegrations(func(i *service.Integrations) {
-		i.Forecasts.Weather, i.Forecasts.Extractor = refusingWeather{}, refusingExtractor{}
+		i.Forecasts.Weather = refusingWeather{}
 	})
 	if err := svc.RefreshForecasts(context.Background(), true); err == nil {
 		t.Fatal("want an error")
 	}
-	for name, env := range map[string]string{"KNMI": "KNMI_API_KEY", "OpenRouter": "OPENROUTER_API_KEY"} {
-		if c := connection(ta, name); c.Status != "rejected" ||
-			c.Fix != "Set a new "+env+" in the planner's environment and restart it." {
-			t.Errorf("%s = %+v", name, c)
-		}
-	}
-	// The outlook itself failed, but its source has no key to renew.
-	if tibber := connection(ta, "Tibber outlook"); tibber.Status != "error" ||
-		!strings.Contains(tibber.Detail, "API key rejected (HTTP 401)") {
-		t.Errorf("Tibber outlook = %+v", tibber)
+	if c := connection(ta, "KNMI"); c.Status != "rejected" ||
+		c.Fix != "Set a new KNMI_API_KEY in the planner's environment and restart it." {
+		t.Errorf("KNMI = %+v", c)
 	}
 }
