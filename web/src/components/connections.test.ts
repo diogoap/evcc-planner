@@ -45,6 +45,8 @@ const view = (settings: Partial<ConnectionSettings> = {}): ConnectionSettingsVie
   env: [
     { name: 'Home Assistant access token', env: 'HA_TOKEN', set: true },
     { name: 'Google Routes API key', env: 'GOOGLE_MAPS_API_KEY', set: false },
+    { name: 'OpenRouter API key', env: 'OPENROUTER_API_KEY', set: true },
+    { name: 'KNMI API key', env: 'KNMI_API_KEY', set: false },
   ],
 })
 
@@ -92,6 +94,38 @@ describe('ConnectionSettingsForm', () => {
     expect(w.findAll('#ha-sensors-timestamp option').map((o) => o.attributes('value'))).toEqual([
       'sensor.car_last_update',
     ])
+  })
+
+  it('gives each connection its own section, with its keys', async () => {
+    const w = mount(ConnectionSettingsForm)
+    await flushPromises()
+    expect(w.findAll('fieldset legend').map((l) => l.text())).toEqual([
+      'EVCC',
+      'Home Assistant (always-on SoC)',
+      'Google Calendar',
+      'Google Routes',
+      'Tibber outlook',
+      'OpenRouter',
+      'KNMI',
+      'Forecast schedule',
+      'History',
+    ])
+    const group = (title: string) => w.get(`[data-testid="connection-group-${title}"]`)
+    const inputs = (title: string) =>
+      group(title)
+        .findAll('input')
+        .map((i) => i.attributes('data-testid'))
+    expect(inputs('Tibber outlook')).toEqual(['connection-tibberUrl', 'connection-forecastVatPct'])
+    expect(inputs('OpenRouter')).toEqual(['connection-openRouterModel', 'connection-openRouterTimeoutSec'])
+    expect(inputs('KNMI')).toEqual(['connection-knmiDataset', 'connection-knmiVersion'])
+    // Shared by the Tibber outlook and KNMI.
+    expect(inputs('Forecast schedule')).toEqual([
+      'connection-forecastDailyAt',
+      'connection-forecastRetryIntervalMin',
+    ])
+    expect(group('Tibber outlook').find('[data-testid=connection-env]').exists()).toBe(false)
+    expect(group('OpenRouter').get('[data-testid=connection-env]').text()).toBe('OPENROUTER_API_KEY: set')
+    expect(group('KNMI').get('[data-testid=connection-env]').text()).toBe('KNMI_API_KEY: not set')
   })
 
   it('saves the edited fields and reports the new connection status', async () => {

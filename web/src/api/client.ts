@@ -19,6 +19,7 @@ import type {
   ConnectionSettingsView,
   DemoFault,
   EVCCPlan,
+  Forecasts,
   HASensor,
   History,
   Meta,
@@ -122,7 +123,7 @@ export const api = {
   connectionAction: (name: string, action: ConnectionAction) =>
     request<Connection[]>('POST', '/api/connections/action', { name, action }),
   refreshForecasts: () => request<Connection[]>('POST', '/api/forecasts/refresh', {}),
-  forecasts: () => request<unknown>('GET', '/api/forecasts'),
+  forecasts: () => request<Forecasts>('GET', '/api/forecasts'),
 
   connectionSettings: () => request<ConnectionSettingsView>('GET', '/api/settings/connections'),
   saveConnectionSettings: (s: ConnectionSettings) =>

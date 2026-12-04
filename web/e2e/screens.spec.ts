@@ -129,6 +129,16 @@ const screens: Screen[] = [
     },
   },
   { name: 'settings-connections', open: settingsTab('Connections') },
+  {
+    // The forecasts' details, open under their connections.
+    name: 'settings-connections-forecasts',
+    open: async (page) => {
+      await settingsTab('Connections')(page)
+      for (const id of ['price-outlook', 'weather-outlook'])
+        await page.getByTestId(id).getByText('Details', { exact: true }).click()
+      await expect(page.getByTestId('weather-outlook').getByRole('table')).toBeVisible()
+    },
+  },
   { name: 'activity', open: (page) => page.goto('/activity') },
   {
     name: 'send-dialog',

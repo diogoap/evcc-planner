@@ -152,42 +152,14 @@ const groups: Group[] = [
     ],
   },
   {
-    title: 'Daily forecasts',
-    env: ['OPENROUTER_API_KEY', 'KNMI_API_KEY'],
+    title: 'Tibber outlook',
+    env: [],
     fields: [
       {
         key: 'tibberUrl',
-        label: 'Tibber outlook page',
+        label: 'Outlook page',
         kind: 'text',
         hint: 'The weekly price outlook article.',
-      },
-      {
-        key: 'openRouterModel',
-        label: 'OpenRouter model',
-        kind: 'text',
-        hint: 'Structures the outlook; it must support structured outputs (strict JSON Schema).',
-      },
-      {
-        key: 'openRouterTimeoutSec',
-        label: 'OpenRouter timeout',
-        kind: 'number',
-        unit: 's',
-        hint: 'How long to wait for the model.',
-      },
-      { key: 'knmiDataset', label: 'KNMI dataset', kind: 'text', hint: "KNMI's seven-day outlook dataset." },
-      { key: 'knmiVersion', label: 'KNMI dataset version', kind: 'text', hint: 'The dataset version.' },
-      {
-        key: 'forecastDailyAt',
-        label: 'Daily fetch time',
-        kind: 'time',
-        hint: 'Local time; Tibber publishes its outlook on Mondays around 17:00.',
-      },
-      {
-        key: 'forecastRetryIntervalMin',
-        label: 'Retry interval',
-        kind: 'number',
-        unit: 'min',
-        hint: 'How soon a failed fetch is tried again.',
       },
       {
         key: 'forecastVatPct',
@@ -195,6 +167,53 @@ const groups: Group[] = [
         kind: 'number',
         unit: '%',
         hint: "Converts the outlook's prices excl. VAT; applies to the next fetch.",
+      },
+    ],
+  },
+  {
+    title: 'OpenRouter',
+    env: ['OPENROUTER_API_KEY'],
+    fields: [
+      {
+        key: 'openRouterModel',
+        label: 'Model',
+        kind: 'text',
+        hint: 'Structures the Tibber outlook; it must support structured outputs (strict JSON Schema).',
+      },
+      {
+        key: 'openRouterTimeoutSec',
+        label: 'Timeout',
+        kind: 'number',
+        unit: 's',
+        hint: 'How long to wait for the model.',
+      },
+    ],
+  },
+  {
+    title: 'KNMI',
+    env: ['KNMI_API_KEY'],
+    fields: [
+      { key: 'knmiDataset', label: 'Dataset', kind: 'text', hint: "KNMI's seven-day outlook dataset." },
+      { key: 'knmiVersion', label: 'Dataset version', kind: 'text', hint: 'The dataset version.' },
+    ],
+  },
+  {
+    // Shared by the Tibber outlook and KNMI.
+    title: 'Forecast schedule',
+    env: [],
+    fields: [
+      {
+        key: 'forecastDailyAt',
+        label: 'Daily fetch time',
+        kind: 'time',
+        hint: 'When the Tibber outlook and the KNMI weather are fetched, local time; Tibber publishes its outlook on Mondays around 17:00.',
+      },
+      {
+        key: 'forecastRetryIntervalMin',
+        label: 'Retry interval',
+        kind: 'number',
+        unit: 'min',
+        hint: 'How soon a failed fetch is tried again.',
       },
     ],
   },

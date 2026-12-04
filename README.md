@@ -152,9 +152,10 @@ database, and applied at once, without a restart:
   sensors, poll interval (10 min), timeout.
 - **Google Calendar:** sync interval (1 h). **Google Routes:** traffic-aware
   routes, route cache (1 week), free calls per month (5,000).
-- **Daily forecasts:** Tibber outlook page, OpenRouter model and timeout, KNMI
-  dataset and version, daily fetch time (18:00), retry interval (1 h), VAT
-  (21%).
+- **Tibber outlook:** outlook page, VAT (21%). **OpenRouter:** model and
+  timeout. **KNMI:** dataset and version.
+- **Forecast schedule** (Tibber outlook and KNMI): daily fetch time (18:00),
+  retry interval (1 h).
 - **History:** how many days to keep (90).
 
 Each field shows its default (the addresses default to `127.0.0.1`, so
@@ -243,8 +244,9 @@ Without a key it falls back to labelled stub distances.
   tomorrow), read from EVCC's state; nothing to set up here.
 
 Both are fetched once a day at the daily fetch time (18:00 by default; Settings →
-Connections, where each forecast's row also has **Refresh**); failures retry
-hourly and keep the last valid forecast.
+Connections, where each forecast's row also has **Refresh** and shows the
+latest outlook, with its details folded); failures retry hourly and keep the
+last valid forecast.
 
 ### Home Assistant: always-on SoC (optional)
 

@@ -928,6 +928,62 @@ export interface ConnectionSettingsView {
   connections?: Connection[]
 }
 
+/** A retail price from the outlook, EUR/kWh incl. VAT, with how it was obtained. */
+export interface OutlookPrice {
+  eurPerKWh: number
+  provenance: 'stated' | 'converted'
+  detail: string
+  /** The article's words it comes from. */
+  quote: string
+}
+
+/** Tibber's weekly price outlook as stored after checking. */
+export interface PriceOutlook {
+  sourceUrl: string
+  fetchedAt: string
+  validFrom: string
+  validTo: string
+  /** How the article was structured (model or pattern stub). */
+  extraction: string
+  /** 1 low, 2 medium, 3 high: how much the article quantifies. */
+  confidence: number
+  weekly: { summary: string; trend: string; price: OutlookPrice | null }
+  days: { date: string; price: OutlookPrice | null; level: string; note: string }[]
+  /** Values dropped during validation. */
+  warnings: string[]
+}
+
+/** One day of KNMI's outlook; KNMI gives a low and a high estimate. */
+export interface WeatherOutlookDay {
+  date: string
+  sunshinePct: number | null
+  precipChancePct: number | null
+  precipMinMm: number | null
+  precipMaxMm: number | null
+  tempMinLowC: number | null
+  tempMinHighC: number | null
+  tempMaxLowC: number | null
+  tempMaxHighC: number | null
+  windDir: string
+  windBft: number | null
+}
+
+/** KNMI's multi-day weather outlook as stored. */
+export interface WeatherOutlook {
+  source: string
+  issuedAt: string | null
+  fetchedAt: string
+  summary: string
+  longRange: string
+  days: WeatherOutlookDay[]
+}
+
+/** The stored forecasts, so prices can be traced to the article. */
+export interface Forecasts {
+  outlook: PriceOutlook | null
+  weather: WeatherOutlook | null
+}
+
 export interface HASensor {
   entityId: string
   name: string

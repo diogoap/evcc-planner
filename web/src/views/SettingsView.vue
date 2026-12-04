@@ -6,6 +6,7 @@ import type {
   Connection,
   ConnectionAction,
   DemoFault,
+  Forecasts,
   HASensor,
   Place,
   Settings,
@@ -17,12 +18,13 @@ import AdviceSettingsForm from '../components/AdviceSettingsForm.vue'
 import ConnectionSettingsForm from '../components/ConnectionSettingsForm.vue'
 import ConsumptionSetting from '../components/ConsumptionSetting.vue'
 import ErrorBanner from '../components/ErrorBanner.vue'
-import ForecastDetails from '../components/ForecastDetails.vue'
 import ClimateSettingsForm from '../components/ClimateSettingsForm.vue'
 import NotificationSettingsForm from '../components/NotificationSettingsForm.vue'
 import PageSkeleton from '../components/PageSkeleton.vue'
+import PriceOutlookSummary from '../components/PriceOutlookSummary.vue'
 import SaveBar from '../components/SaveBar.vue'
 import ToggleSwitch from '../components/ToggleSwitch.vue'
+import WeatherOutlookSummary from '../components/WeatherOutlookSummary.vue'
 import { ago } from '../lib/format'
 import { controlLabel, keepsPlan } from '../lib/status'
 import { useUnsaved } from '../lib/unsaved'
@@ -98,7 +100,8 @@ const error = ref('')
 const demo = reactive({ connected: false, soc: 45 })
 // The connection action running, as "name:action".
 const acting = ref('')
-const forecastDetails = ref<InstanceType<typeof ForecastDetails> | null>(null)
+// The stored forecasts, shown under the Tibber outlook's and KNMI's rows.
+const forecasts = ref<Forecasts | null>(null)
 const aiRun = ref<InstanceType<typeof AIRunCard> | null>(null)
 
 const fields: { key: keyof Settings; label: string; unit: string; step: string; hint: string }[] = [
@@ -266,8 +269,13 @@ async function load() {
     error.value = (e as Error).message
   }
 }
+async function loadForecasts() {
+  forecasts.value = await api.forecasts().catch(() => null)
+}
+
 onMounted(() => {
   load()
+  loadForecasts()
   api
     .homeAssistantSensors()
     .then((list) => (sensors.value = list))
@@ -339,7 +347,7 @@ async function act(c: Connection, action: ConnectionAction) {
     if (after?.status === 'error' || after?.status === 'rejected')
       notify(`${c.name}: ${after.detail}`, 'error')
     else notify(actionDone[action](c.name))
-    if (action === 'refresh') forecastDetails.value?.load()
+    if (action === 'refresh') loadForecasts()
     refresh()
   } catch (e) {
     notify((e as Error).message, 'error')
@@ -648,7 +656,7 @@ async function applyDemo() {
     <div v-if="tab === 'connections'" class="stack">
       <section class="card">
         <div class="card-title">Connections</div>
-        <table class="table">
+        <table class="table connections-table">
           <tbody>
             <tr v-for="c in connections" :key="c.name" :data-testid="`connection-${c.name}`">
               <td>
@@ -677,6 +685,16 @@ async function applyDemo() {
                     {{ actionText[a] }}
                   </button>
                 </div>
+                <PriceOutlookSummary
+                  v-if="c.name === 'Tibber outlook' && forecasts?.outlook"
+                  class="mt-3"
+                  :outlook="forecasts.outlook"
+                />
+                <WeatherOutlookSummary
+                  v-if="c.name === 'KNMI' && forecasts?.weather"
+                  class="mt-3"
+                  :weather="forecasts.weather"
+                />
               </td>
             </tr>
           </tbody>
@@ -685,7 +703,6 @@ async function applyDemo() {
           Edit the settings below. API keys, calendar addresses, and the Home Assistant address and token stay
           in environment variables on the server and are never shown here. Forecasts are fetched once a day.
         </p>
-        <div class="mt-5"><ForecastDetails ref="forecastDetails" /></div>
       </section>
 
       <ConnectionSettingsForm @saved="(c) => (connections = c)" @dirty="(d) => (childDirty = d)" />
@@ -761,6 +778,31 @@ async function applyDemo() {
      underline. */
   .settings-tabs a::after {
     display: none;
+  }
+}
+
+/* Phones: a connection's name and status on one line and its details below
+   at full width, so the forecast results fit. */
+@media (max-width: 640px) {
+  .connections-table,
+  .connections-table tbody {
+    display: block;
+  }
+
+  .connections-table tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    border-top: 1px solid var(--border);
+  }
+
+  .connections-table td {
+    border-top: 0;
+  }
+
+  .connections-table td:nth-child(3) {
+    grid-column: 1 / -1;
+    padding-top: 0;
   }
 }
 
